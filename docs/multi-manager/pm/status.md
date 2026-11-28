@@ -1,14 +1,14 @@
 # Project manager status (multi-manager)
 
-Updated: 2026-11-24 20:01
+Updated: 2026-11-28 22:25
 
-Project manager: roster session #13 (resumed after pause #1), no goal yet, workstream `pm`.
+Project manager: roster session #867 (fresh start 2026-11-28), no goal yet, workstream `pm`. No architects running.
 
 ## Architects
 - (#3 usage-efficiency stopped 20:00, goal #2 done; reload timing asked in #32)
 
 ## Architects (cont.)
-- #14 backup-models, goal #4 (pointer goal #3): resumed, holding for the user's go (info #39): 037 test fix, 033 review, comparison round 2.
+- (#14 backup-models no longer on the roster as of 2026-11-28; backup-models workstream not listed. Goal #4 state unchecked.)
 
 ## Goals
 - #99 / #100, #101 / #102 code-review-graph: done.
