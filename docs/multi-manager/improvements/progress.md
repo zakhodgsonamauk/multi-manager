@@ -1,0 +1,14 @@
+# Architect progress log
+
+Append-only, dated, newest last. This file and `status.md` are the record: they survive context summaries.
+
+## Timer
+None: the Multi-Manager panel starts check-in turns. Arm no timer.
+
+## State files
+Folder: `docs/multi-manager/improvements/` (workstream branch `main`). Task numbers seeded at 38 with `allocate_number`; this goal holds 038-042.
+
+## Log
+- 2026-11-28 22:40 Goal #136 received (session #870). User's words, verbatim: "go on all small plus \"live doing now line\"." Five suggestions: #1 lanes, #2 doing-now line, #3 acceptance criteria, #4 setup step, #6 cleanup.
+- 2026-11-28 22:45 Two Sonnet helpers mapped the pane/roster/hooks/monitor and the launcher/dev-copy/skills code. Notes: monitor ticks every 30 s (stall threshold 20 min); hooks.json has only SessionStart and Stop; pane is `hooks/register.tsx` + `hooks/roster-view.ts`; copies are never removed today; current leftovers are one `agent-*` copy and the unmerged `033-start-on-backup` copy.
+- 2026-11-28 23:00 Plan written: tasks 038-042, decisions logged. Raising the plan sign-off.

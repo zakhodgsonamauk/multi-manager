@@ -1,0 +1,68 @@
+# 039 — Live "doing now" line for each session, and sharper stuck detection
+
+Goal #136. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/039-doing-now-line.return.md` on that branch.
+Starts after task 038 is merged (both touch the pane and the roster replies).
+
+## Goal
+The user named this one: the pane should show what each session is actually doing right now ("editing hooks/register.tsx",
+"running tests", "waiting for an answer"), with how long ago. Stuck reports should say what the session was last doing,
+and "no action recorded for N minutes" should feed stuck detection alongside today's signals.
+
+How:
+- Every tool call in a roster session (front desk, project manager, architect, developer: any session with `MM_SESSION_ID`)
+  records a short action text and time into a new side table `session_activity(session_id PRIMARY KEY, action TEXT, at TEXT)`,
+  created lazily with `CREATE TABLE IF NOT EXISTS` like `health_nudges` (`src/monitor/health.ts:29`). Never alter `sessions`.
+- Recording must cost the session almost nothing. Preferred: an in-process tool-call handler in the mod (`hooks/register.tsx`;
+  see the `plugin-authoring` skill via `find_skill`/`load_skill` for the mod tool-call hook API) that sends at most one write per
+  few seconds per session, and only when the text changed. Fallback if the mod cannot see tool calls: an `async` command hook
+  (`PreToolUse`) that opens SQLite bare (`DatabaseSync`, one UPSERT, no schema/migrate run) and never blocks or fails the tool.
+  Decide which, and record the reason in the return report.
+- Action text is plain words built from tool name and target: Edit/Write → "editing <relative path>", Read/Grep/Glob → "reading code",
+  Bash/PowerShell running a test command → "running tests", other shell → "running a command", Agent → "waiting on a helper agent",
+  SendMessage → "messaging <name>", roster tools → "updating the roster". `Stop` → "idle". Max 80 characters. Never include
+  command arguments, file contents, secrets or prompts.
+- The Working lane from task 038 shows `<session> — <action> (<age>)`.
+- Stuck: `readActivity` (`src/monitor/activity.ts:92`) adds `session_activity.at` to its activity times. The `blocked` item the
+  monitor raises for a stuck session (`detectStuck`, `src/monitor/health.ts`) adds "last seen: <action>, <N> min ago".
+
+## Acceptance criteria
+1. Given a session with `MM_SESSION_ID`, when it runs an Edit on `src/a.ts`, then within a few seconds `session_activity` holds "editing src/a.ts" with the current time.
+2. Given a session without `MM_SESSION_ID` (any ordinary Claude Code session), when it runs tools, then nothing is written and no SQLite module is loaded.
+3. Given 20 tool calls with the same action text inside the throttle window, when recording, then at most one write happens.
+4. Given the roster database is locked or missing, when recording fails, then the tool call is unaffected (no error shown, no delay over 100 ms on the hook path).
+5. Given a Bash command `node --test test/x.test.ts`, when recorded, then the text is "running tests" and contains no arguments.
+6. Given an old roster server or an old pane, when the new table exists, then both keep working (additive only).
+7. Given a busy session whose last recorded action is older than the stall threshold, when the monitor assesses it, then it counts as quiet; given a recent recorded action, then it is not quiet even if the transcript file is old.
+8. Given a stuck report, when raised, then its body contains "last seen: <action>, <N> min ago".
+9. Given the pane's Working lane, when sessions have actions, then each line shows the action and its age; with no action yet it shows the state only.
+
+## Tests first
+- `test/session-activity.test.ts` (new): action-text builder for each tool kind (criterion 5, no arguments/secrets), UPSERT and throttle (1, 3), no-op without `MM_SESSION_ID` (2), failure swallowed (4), table created lazily alongside an older schema (6).
+- `test/health.test.ts` / `test/monitor.test.ts`: activity time from the table counts (7); stuck body has "last seen" (8).
+- `mod-test/pane-items.test.ts` / `front-desk-pane.test.tsx`: Working line with action and age, and without (9).
+- `test/hooks-config.test.ts:25`: update only if a new command hook event is added.
+
+## Files expected to change
+- New `src/roster/activity-log.ts` (or similar) for the table, writer and action-text builder.
+- `hooks/register.tsx` (tool-call handler, Working line) and/or `hooks/hooks.json` + a new `scripts/` hook script.
+- `src/monitor/activity.ts`, `src/monitor/health.ts`; the roster reply that feeds the pane (additive field).
+
+## Out of scope
+- An activity history/timeline (suggestion #10, not approved). Only the latest action per session is kept.
+- Changing the nudge/restart ladder, thresholds or the 2-nudge rule.
+- Any non-additive schema change.
+
+## Live caution
+Every running session, including the user's front desk, runs this plugin folder. A broken hook or mod handler would hit all of
+them at once, on every tool call. Keep the handler wrapped so it can never throw into the tool path, and keep it cheap.
+`claim` `hooks/register.tsx`, `hooks/hooks.json`, `src/monitor/health.ts` and `src/roster/db.ts` (if touched) before editing.
+
+## Test scope
+- `node --test test/session-activity.test.ts test/health.test.ts test/monitor.test.ts test/hooks-config.test.ts`, `npx eslint <changed files>`, `npm run typecheck`, `npm run typecheck:mod`.
+- The two pane mod test files only, through the mod test runner; confirm first it opens no window.
+- Never the full suite. Never `test/backends.test.ts`.
+
+## Evidence required
+- Test summary lines.
+- A short timing note: the cost added to one tool call on the recording path (measured, not guessed).
+- A text render or screenshot of the pane's Working lane with action lines, which you looked at.

@@ -1,0 +1,37 @@
+# Decisions
+
+One dated entry per decision, newest last. Never rewrite an old entry: add a new one that supersedes it.
+
+## 2026-11-28 — Lanes are derived in the pane, not stored (task 038)
+
+- Context: item kinds and states are CHECK-limited; adding one means rebuilding a table while old roster servers still run.
+- Decision: Needs you = open signoff/question/blocked; Ready to merge = open `done` from an architect or PM (finished goal awaiting the user's look); In review = open `done` from a developer (architect reviewing); Working = running sessions. Info items collapse into one digest line, and `raise_item` kind info stops returning a nudge.
+- Alternatives: a stored review state column (more precise "ready to merge", but needs every architect to set it; not worth it now).
+- Who: the architect.
+
+## 2026-11-28 — "Doing now" kept in a lazily created side table, recorded in-process if possible (task 039)
+
+- Context: a hook per tool call in every session; a node process per tool call would slow every session including the user's front desk.
+- Decision: side table `session_activity` (latest action only), created with IF NOT EXISTS like `health_nudges`. Prefer the mod's in-process tool-call handler with throttling; fall back to an async command hook with a bare SQLite write. The developer measures the cost.
+- Alternatives: a column on `sessions` (works, but a side table keeps the hot table untouched); a full activity log (suggestion #10, not approved).
+- Who: the architect.
+
+## 2026-11-28 — Setup step config is a file in the project, not a roster setting (task 041)
+
+- Context: per-project setup needs a home.
+- Decision: optional `<project>/.multi-manager/dev-setup.ps1`, versioned with the project. Built-in defaults otherwise: copy untracked `.env*` and `.claude/settings.local.json`, `npm ci` only when no `node_modules` is found up the tree, one free port as `MM_DEV_PORT`. Runs only for new copies, capped at 5 minutes, never blocks launch. This repo needs no script (its copies find the parent `node_modules`).
+- Alternatives: a roster column (needs a tool to set it and is invisible in the repo).
+- Who: the architect.
+
+## 2026-11-28 — Cleanup removes a copy only when merging it would change nothing (task 042)
+
+- Context: copies are squash-merged, so `git branch --merged` never reports them; deleting unmerged work is the one irreversible risk.
+- Decision: remove an `mm-*` copy and branch only if its session is stopped 60+ minutes, the copy is clean (no untracked files either), and `git merge-tree --write-tree <workstream branch> <branch>` gives the workstream branch's own tree. Any doubt keeps it. Hourly, from the monitor, no process or window handling at all. `agent-*` copies untouched.
+- Alternatives: remove on `stop_developer` (a stop is often followed by a restart that reuses the copy).
+- Who: the architect.
+
+## 2026-11-28 — Task 040 (docs and skills only) can go to a helper agent
+
+- Context: it changes markdown templates and skill text plus one small test.
+- Decision: dispatch as a Sonnet helper agent in its own temporary copy, registered with `register_session`, unless the sign-off says otherwise.
+- Who: the architect.
