@@ -38,3 +38,4 @@ Where I stopped:
 - Then 034, 036, 035 as queued.
 After resume: re-arm the tick, send the front desk an info item summarising this, and WAIT for the user's go before restarting anything.
 - 2026-11-24 19:58 Comparison helper stopped: only GLM thinking-ON run 1 finished (21/21 tests, 90.5 s; code at scratchpad compare/glm_on.js). Its benchmark and the Ollama it started (pid 69320 + child) were killed; no ollama running; visible windows 19 after. Rest of round 2 to rerun after resume.
+- 2026-11-24 20:00 RESUMED as roster session #14. Item #37 (front desk), user's words verbatim: "resume, though strata is not running". No Strata tests; ask before any model test. Closed #37. Status summary raised as info #38 (to project manager, front desk told). No tick timer (panel checks in now). Waiting for the user's go before restarting 037, 033 review or comparison round 2.

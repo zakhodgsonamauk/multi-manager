@@ -4,6 +4,7 @@ node_modules/
 *.db-shm
 .claude/worktrees/
 .claude-plugin/types/
+.claude/second-opinion-jobs/
 
 # Local build notes: design docs, research, plans. Kept on this PC only.
 conductor/
