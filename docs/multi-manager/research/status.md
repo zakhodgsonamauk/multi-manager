@@ -1,5 +1,4 @@
 # Research workstream: status
 
-- In flight: goal #134, research comparison and ranked improvement suggestions. Helpers researching.
-- Output: docs/multi-manager/research/findings.md (not written yet).
-- Next: merge helper reports into findings.md, raise done to the project manager (#867).
+- Goal #134: done. Findings in docs/multi-manager/research/findings.md (comparison, 10 ranked suggestions, token ideas passed on).
+- Nothing in flight. Building any suggestion needs the user's go and a new goal.
