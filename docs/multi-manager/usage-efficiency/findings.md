@@ -58,3 +58,30 @@ Opus 73%, Sonnet 16%, Fable 9% (from only 2% of calls), Haiku 0.2%.
   - `mm-front-desk-dev` and the Nuclear Option sessions run the `C:\dev` copy.
   - The opendrift-master and projects front desks, and this project's project manager and architect, run the Dropbox copy.
   - The code is identical today: both copies have the same files and the same uncommitted edits. `C:\dev` is 2 docs-only commits ahead.
+
+# Re-measure after go-live: findings, 2026-11-28 (goal #133)
+
+Same scripts, run over the 4.1 days since go-live (2026-11-24 ~20:00 to 2026-11-28 ~22:30), compared with the 3 days before it. Dollar figures are estimates at API list-price ratios, as before. Data kept on this PC only: `conductor/usage-remeasure-2026-11-28/`. (The saved scripts no longer run as `.js` because the repo root is now an ES module package; the copies there are renamed `.cjs`.)
+
+## What 026-030 saved
+- Per day: about $3,856 -> $962 (-75%). Part of that is less work: model calls per day fell 23.9k -> 10.7k. The fairer number is cost per call: $0.162 -> $0.090 (-44%).
+- Check-in turns (026): 2,323 turns / $1,577 in 3 days -> 416 / $191 in 4.1 days (about -91% per day).
+- Manager conversation size (027): architect median per call 375k -> 186k tokens (p90 805k -> 312k); project manager 410k -> 157k. The fresh restart fired: 115 turns called `resume_note_written`.
+- Fable (028): 9.6% -> 0%. Helper agents 14% -> 8.3% of cost.
+- Start-up text (029): real tabs 68-70k -> 58-61k tokens per first call. The switch-offs apply in real tabs (checked in a launched tab's settings file and transcript).
+
+## Where it goes now (4.1 days, $3,946)
+- By role: architect 58.5%, developer 17.7%, front desk 17.6%, project manager 6%.
+- Messages between sessions: $2,008 (51%). Background tasks finishing: $514. Launch prompts: $548 (mostly developers doing their first stretch of real work). Typed: $256. Check-ins: $191.
+
+## New findings, biggest first
+1. **The main front desk is now the biggest single session.** One front desk tab ran 89.9 hours, cost $688 (17% of everything), with a median conversation of 487k tokens and up to 968k. The fresh restart (027) covers architects and project managers only. It took 634 message turns; 407 of them did nothing but look (about $215), mostly "check roster item #N" nudges from architects and project managers. Its panel already finds new items in code, so the nudges to it are redundant.
+2. **Built-in tools no Multi-Manager role uses** still sit in every call: Artifact (about 11.6k tokens alone), Workflow, SendFeedback, ScheduleWakeup, ReportFindings, ShareOnboardingGuide: about 17k tokens together, about 9% of a median architect call and about 15% of a median developer call. Untested whether `--disallowedTools` removes them from the start-up text.
+3. **Background commands waking architects.** 504 architect turns ($321) were woken by a background command finishing, across 25 sessions; one game-testing architect spent $260 this way over 64 hours.
+4. **Stuck alarms on managers that are only waiting for a helper agent.** 213 "Are you stuck?" turns ($51). The stuck check does not count a running helper agent as activity.
+5. **Developer -> architect nudges** ($259, 202 turns) are mostly real work (reviews), so not waste.
+6. **The standing user rules** are printed in full at every start (about 2.9k tokens for the game project, growing with each new rule).
+7. **Task 031** (middle-man for the user's other tool connections) would now save only about 1.4k tokens per call (about 2%): their tool details are already loaded on demand; only names remain. second-opinion and code-review-graph are user-level connections, so the keep-list has no effect on them.
+
+## The research team's ideas (docs/multi-manager/research/findings.md section 3)
+Already in place: an Opus lead with tiered developers, one task file per task, a changes-only check-in digest (`manager_digest`), and a resume note on restart. Partly in place: review depth matched to the task (reviews already default to Sonnet; small diffs are reviewed directly, by habit, not by rule).

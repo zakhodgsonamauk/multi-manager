@@ -1,13 +1,13 @@
 # Status
 
 Live handover for workstream `usage-efficiency`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-28 22:58
+Updated: 2026-11-28 23:32
 
 ## Current goal
 Roster goal #133: investigate token-saving measures (research only, no developers, no code changes). State: in progress.
 The user's words, verbatim: "3. investigate any token saving measures (we did do some recent work on this)."
-In flight: re-measure done (4.1 days since go-live, data in conductor/usage-remeasure-2026-11-28/). Start-up text audit done. Waiting for the transcript-dig helper.
-Next: rank suggestions (including the research team's ideas from docs/multi-manager/research/findings.md section 3), then raise a done item with evidence to the project manager.
+In flight: none. Findings written (findings.md, section "Re-measure after go-live"); done item raised to the project manager.
+Next: wait for the user's pick; any suggestion to build becomes a new goal with its own sign-off.
 
 ## Previous goal
 Roster goal #2: make Multi-Manager use less Claude usage. State: done (2026-11-24); waiting for the go-live reload, which the project manager coordinates.
