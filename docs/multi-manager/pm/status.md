@@ -1,6 +1,6 @@
 # Project manager status (multi-manager)
 
-Updated: 2026-11-28 22:45
+Updated: 2026-11-28 23:26
 
 Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. Goals #132 (user's 4-item list) and #135 (build + 2 research).
 
@@ -9,14 +9,14 @@ Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. 
 - (#871 quality-metrics stopped 22:43, goal #137 done: docs/multi-manager/quality-metrics/findings.md.)
 - (#872 multi-model-ai stopped 22:43, goal #138 done: docs/multi-manager/multi-model-ai/findings.md.)
 - #870 sign-off #2385 (plan 038-042) open with the front desk; I watch it and relay the answer (see bug below).
-- #868 usage-efficiency, goal #133 (item 3: token saving research, re-measure against the 2026-11-24 baseline). Research only.
+- (#868 usage-efficiency stopped 23:25, goal #133 done: findings.md "Re-measure after go-live"; question #2392 to front desk on which suggestions to build.)
 - (#869 research stopped 22:30, goal #134 done: docs/multi-manager/research/findings.md, top 10 suggestions sent to front desk #2377.)
 - (#14 backup-models from before the roster reset is gone; its goal #4 work (037 test fix, 033 review, comparison round 2) never finished.)
 
 ## Goals
 - #132 item 1: done by me. Every running session and both roster servers load from C:\dev\multi-manager, level with origin/main, all started 22:23 or later. No other installed copy. Desktop shortcuts open C:\dev\multi-manager\front-desk.bat.
 - #132 item 2: done by me. Committed the backup-models resume note, ignored .claude/second-opinion-jobs/ (review tool output), pushed.
-- #133 running (also given #134's token ideas, findings.md section 3). #134 done.
+- #133 done, #134 done. #132 marked done 23:26.
 
 ## Overlaps
 - #870 #1 and #2 both touch pane and roster: one developer or ordered. Database changes additive, safe with old servers running.
@@ -24,6 +24,7 @@ Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. 
 - None: both goals are research, no code changes. Token-saving ideas found by #869 go to #868.
 
 ## Next
+- Question #2392: token-saving build (recommended 1 front desk fresh restart + no message nudges, 2 switch off unused built-in tools after a test, 4 stuck alarm counts helpers, drop 031). If yes: new goal on usage-efficiency, queued after #136 tasks 038-039 (same panel check-in and stuck code).
 - Question #2387 to front desk: Q1-Q4 quality tracking phase 1, Q5-Q7 multi-model-ai options A/B/C (move to C:\dev, own project, outside reviewer), Q8 fix for the messaging-name bug. If approved, queue pane/review work after #136 tasks 038-040.
 - BUG: architects launched by me today show up for messaging as mm-multi-manager-project-manager (not their own name); #870 is reachable as "mm-multi-manager-project-manager [bd707d]". #868 shows correctly.
 - Collect #868 and #869 reports, check evidence, report to the front desk, close #132.
