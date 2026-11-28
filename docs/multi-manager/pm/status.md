@@ -1,10 +1,13 @@
 # Project manager status (multi-manager)
 
-Updated: 2026-11-28 22:31
+Updated: 2026-11-28 22:40
 
-Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. Goal #132 (user's 4-item list).
+Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. Goals #132 (user's 4-item list) and #135 (build + 2 research).
 
 ## Architects
+- #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
+- #871 quality-metrics, goal #137: research self-tracking output quality per model.
+- #872 multi-model-ai, goal #138: research options for a closer link with the second-opinion repo (no changes to it).
 - #868 usage-efficiency, goal #133 (item 3: token saving research, re-measure against the 2026-11-24 baseline). Research only.
 - (#869 research stopped 22:30, goal #134 done: docs/multi-manager/research/findings.md, top 10 suggestions sent to front desk #2377.)
 - (#14 backup-models from before the roster reset is gone; its goal #4 work (037 test fix, 033 review, comparison round 2) never finished.)
@@ -15,6 +18,8 @@ Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. 
 - #133 running (also given #134's token ideas, findings.md section 3). #134 done.
 
 ## Overlaps
+- #870 #1 and #2 both touch pane and roster: one developer or ordered. Database changes additive, safe with old servers running.
+- #871 and #872 to agree one shared shape for model-quality records.
 - None: both goals are research, no code changes. Token-saving ideas found by #869 go to #868.
 
 ## Next
