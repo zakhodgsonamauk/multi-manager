@@ -76,3 +76,9 @@ One dated entry per decision, newest last. Never rewrite an old entry. Add a new
 - Decision: Measure start-up size with headless `claude -p` runs. Rely on the focused and end-to-end tests for 026 and 027. Confirm 026 and 027 from real use after go-live, by re-measuring with the saved scripts.
 - Alternatives: Hidden consoles. Rejected: Windows can hand them to Windows Terminal and pop a window. A fake `wt.exe`. Rejected: too hacky for a test.
 - Who: the architect, under the user's rule.
+
+## 2026-11-28 — Goal #133: no plan sign-off for research-only work
+
+- Context: Goal #133 is research only (PM note: "no developers, no code changes"). The approval rules ask for sign-off on the build plan and testing approach.
+- Decision: Skip the plan sign-off; report findings and ranked suggestions in the done item. Any suggestion the user picks becomes a new goal with its own sign-off.
+- Who: the architect.
