@@ -1,29 +1,23 @@
 # Project manager status (multi-manager)
 
-Updated: 2026-11-28 22:25
+Updated: 2026-11-28 22:28
 
-Project manager: roster session #867 (fresh start 2026-11-28), no goal yet, workstream `pm`. No architects running.
+Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. Goal #132 (user's 4-item list).
 
 ## Architects
-- (#3 usage-efficiency stopped 20:00, goal #2 done; reload timing asked in #32)
-
-## Architects (cont.)
-- (#14 backup-models no longer on the roster as of 2026-11-28; backup-models workstream not listed. Goal #4 state unchecked.)
+- #868 usage-efficiency, goal #133 (item 3: token saving research, re-measure against the 2026-11-24 baseline). Research only.
+- #869 research, goal #134 (item 4: similar projects and related AI coding tools, improvement suggestions). Research only.
+- (#14 backup-models from before the roster reset is gone; its goal #4 work (037 test fix, 033 review, comparison round 2) never finished.)
 
 ## Goals
-- #99 / #100, #101 / #102 code-review-graph: done.
-- #123 test fix: done (ef990e6, flaky test).
-- #122 / #124 front-desk items: done and live.
-- #127 front desk re-registers after roster restart: done and live (confirmed 12:44).
-- #128 / #129 quiet check-ins, digest skips seen items: done and live (old timer gone, panel runs check-ins).
+- #132 item 1: done by me. Every running session and both roster servers load from C:\dev\multi-manager, level with origin/main, all started 22:23 or later. No other installed copy. Desktop shortcuts open C:\dev\multi-manager\front-desk.bat.
+- #132 item 2: done by me. Committed the backup-models resume note, ignored .claude/second-opinion-jobs/ (review tool output), pushed.
+- #133, #134: running.
 
 ## Overlaps
-- #8 backup-models waits for #3's launcher tasks (026/029/031) before touching src/launch/.
-- (none; blue-screen fix committed 528e3d7 on the user's go)
+- None: both goals are research, no code changes. Token-saving ideas found by #869 go to #868.
 
 ## Next
-- After the reload (#32): a day of real use, then re-measure against the 2026-11-24 baseline (docs/multi-manager/usage-efficiency/measure) and decide 031 (tool-connection middle-man).
-- Do not run test/backends.test.ts until #8's task 037 lands.
-- Not seen live yet: answering a sign-off/question from the panel; panel's backup path when it can't start a check-in. Watch in real use.
-- Empty test windows from end-to-end tests: user to close by hand.
+- Collect #868 and #869 reports, check evidence, report to the front desk, close #132.
+- Still open from before: the project start-up code check fails on docs/multi-manager/backup-models/comparison/bench.js (old comparison script); test/backends.test.ts still must not run (fix 037 never landed). Raise with the user if backup-models comes back.
 - Parked for the user's go: switch financial-portal's code-review-graph on.
