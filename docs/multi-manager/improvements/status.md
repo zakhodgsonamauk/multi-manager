@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 10:10
+Updated: 2026-11-29 12:36
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -14,7 +14,7 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: in-progress. Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
 ## In flight
-- none
+- 053 Every user question in the side panel: developer #890 (tab mm-multi-manager-improvements-dev-053-questions-panel, Sonnet), branch `worktree-mm-multi-manager-improvements-dev-053-questions-panel`. Dispatched 2026-11-29 12:36.
 
 ## Merged
 - 052 Pane Collapse/Show, Hidden (N) with Show, idle workstreams/goals folded, no duplicate manager lines, no wraps: `027fa2d` + follow-up `139dc32` (outside-review fixes) (2026-11-29, first try). Live check done 2026-11-29 09:55 in the real front desk pane: fold/open a project, open/close Idle, Hide then Show one workstream.
@@ -29,7 +29,7 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 053 Every user question in the side panel: `improvements/tasks/053-user-questions-in-panel.md`. Waits for the plan sign-off.
+- none
 
 ## Paused / parked
 - none
@@ -40,4 +40,4 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 - F3 (2026-11-29) Opened "Idle (N)" lines are not indented under their heading (cosmetic). Nuclear Option Test Bed shows 90 open goals (old goals never closed): data tidy for the front desk.
 
 ## Next
-Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143 done (052 merged and checked live). Goal #145: sign-off #2438 raised; on the answer, gap-check and dispatch 053 (resume note in progress.md). Start nothing new without the user's go.
+Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143 done (052 merged and checked live). Goal #145: 053 dispatched; on its done item, review-return, then live panel check (raise a test question as the front desk would, screenshot Needs you, answer from the panel, confirm it leaves). Start nothing new without the user's go.

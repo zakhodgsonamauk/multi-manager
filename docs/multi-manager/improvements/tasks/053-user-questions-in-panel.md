@@ -1,6 +1,6 @@
 # 053 — Every question for the user shows in the side panel
 
-Goal #145. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/053-user-questions-in-panel.return.md` on that branch.
+Goal #145. Branch: `worktree-mm-multi-manager-improvements-dev-053-questions-panel`. Return report: `docs/multi-manager/improvements/tasks/053-user-questions-in-panel.return.md` on that branch.
 
 User's words, verbatim (2026-11-29 ~09:45): "yes on those standing rules. HOWEVER - that query does not show in the side panel, it should!"
 
