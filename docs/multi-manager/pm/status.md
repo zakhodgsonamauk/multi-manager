@@ -1,8 +1,8 @@
 # Project manager status (multi-manager)
 
-Updated: 2026-11-28 23:26
+Updated: 2026-11-29 08:08
 
-Project manager: roster session #867 (fresh start 2026-11-28), workstream `pm`. Goals #132 (user's 4-item list) and #135 (build + 2 research).
+Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Waiting for the user's go on goal #139 (info #2405). Running: architect #870 improvements goal #136, holding for sign-off #2385. Open questions: #2387, #2392.
 
 ## Architects
 - #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
