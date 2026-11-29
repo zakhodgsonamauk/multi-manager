@@ -9,7 +9,7 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: done 2026-11-29 (signed off item #2410, "approve").
 
-Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: awaiting sign-off.
+Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: in progress. Plan signed off 2026-11-29, item #2430 ("approve on the side pane changes").
 
 ## In flight
 - none
@@ -35,4 +35,4 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 - none
 
 ## Next
-Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143: plan sign-off raised; build nothing before the answer; dispatch 052 after 051 merges. Start nothing new without the user's go.
+Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143: signed off; dispatch 052 when #877 says 051 merged. Start nothing new without the user's go.
