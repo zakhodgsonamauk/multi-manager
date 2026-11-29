@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 12:36
+Updated: 2026-11-29 12:45
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -11,12 +11,13 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 
 Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: done 2026-11-29. Plan signed off 2026-11-29, item #2430 ("approve on the side pane changes").
 
-Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: in-progress. Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
+Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: in-progress (053 merged; live panel check owed). Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
 ## In flight
-- 053 Every user question in the side panel: developer #890 (tab mm-multi-manager-improvements-dev-053-questions-panel, Sonnet), branch `worktree-mm-multi-manager-improvements-dev-053-questions-panel`. Dispatched 2026-11-29 12:36.
+- none
 
 ## Merged
+- 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check owed: the front desk's roster connection (started 09:37) still runs the old code; check once it restarts.
 - 052 Pane Collapse/Show, Hidden (N) with Show, idle workstreams/goals folded, no duplicate manager lines, no wraps: `027fa2d` + follow-up `139dc32` (outside-review fixes) (2026-11-29, first try). Live check done 2026-11-29 09:55 in the real front desk pane: fold/open a project, open/close Idle, Hide then Show one workstream.
 - 045 Per-model scorecard (tool, pane Models section, digest line) + no double counting + single-use restart override: `df36fa2` + state-contract fix `35a91fb` (2026-11-29).
 - 046 Fast outside reviewer (3-minute limit, every task) + plan in larger pieces: `06df191` (2026-11-29). Needs the local Ollama program running; it is set to start with Windows but was not running on 2026-11-29.
@@ -40,4 +41,4 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 - F3 (2026-11-29) Opened "Idle (N)" lines are not indented under their heading (cosmetic). Nuclear Option Test Bed shows 90 open goals (old goals never closed): data tidy for the front desk.
 
 ## Next
-Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143 done (052 merged and checked live). Goal #145: 053 dispatched; on its done item, review-return, then live panel check (raise a test question as the front desk would, screenshot Needs you, answer from the panel, confirm it leaves). Start nothing new without the user's go.
+Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143 done (052 merged and checked live). Goal #145: 053 merged (`76c26b8`). Owed before done: live panel check once the front desk's roster connection has restarted (its server process started 09:37, before the merge; check with the roster server processes' start times) (raise a test question as the front desk would, screenshot Needs you, answer from the panel, confirm it leaves). Start nothing new without the user's go.
