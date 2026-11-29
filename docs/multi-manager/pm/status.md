@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29 08:08
 
-Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Running: architect #870 improvements, building goal #136 (038-042), goal #140 (from #2387) to plan. Waiting on the user: #2392 (token-saving picks), #2405 (go on goal #139).
+Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Running: architect #870 improvements (goal #136 building 038-042; goal #140 to plan), architect #877 usage-efficiency (goal #141 + #139 folded in, to plan). Overlap: #877 check-in/stuck parts vs #870 038/039, order agreed between them. No open questions to the user.
 
 ## Architects
 - #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
