@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -285,4 +285,16 @@ test('with action keys only action-needing keys not shown at the last turn start
   expect(decideTick(d({ action_keys: ['n1', 'a2:nudge'] }), 'n1')).toMatchObject({ action: 'pass-with-digest', fresh: ['a2:nudge'] })
   // No action_keys (an old roster server): judged by the fingerprint as before.
   expect(decideTick(d({ fingerprint: 'h' }), 'h')).toEqual({ action: 'drop', word: 'nothing new', forgetFingerprint: false })
+})
+
+test('the Models section reads the scorecard, says not enough data, and ignores an odd or missing answer', () => {
+  const answer = { total_tasks: 1, cells: [{ model: 'sonnet', band: 'low', tasks: 1, merge_rate: null, merge_rate_text: 'not enough data yet', avg_rounds: null, restarts: 0, abandoned: 0, cost_per_merged: null, cost_missing: 0 }] }
+  const models = readModels(answer)!
+  expect(modelsLine(models, false)).toBe('▸ Models: 1 task recorded, not enough data yet')
+  expect(modelRow(models.cells[0]!)).toBe('Sonnet: 1 task · first time not enough data yet · no merges yet · 0 restarted · 0 abandoned · no cost yet')
+  const known = readModels({ total_tasks: 40, cells: [{ ...answer.cells[0], tasks: 40, merge_rate: { rate: 0.8 }, merge_rate_text: '80% (68%-89%)' }] })!
+  expect(modelsLine(known, true)).toBe('▾ Models: 40 tasks recorded, 1 of 1 model and band groups have enough data')
+  expect(readModels(undefined)).toBeNull()
+  expect(readModels({ cells: 'x' })).toBeNull()
+  expect(buildView({ items: [] }, NOW).models).toBeNull()
 })

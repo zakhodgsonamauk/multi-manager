@@ -10,7 +10,7 @@ import { assertNotPaused, isPaused } from './pause.ts';
 import { getSessionTask, saveSessionTask } from './session-tasks.ts';
 import { many, one } from './db.ts';
 import { getItem, itemCategory, type ItemKind } from './items.ts';
-import { GUIDANCE_INSTRUCTION, OUTCOMES, countFailures, ensureQualityTable, readTranscriptCost, recordOutcome, taskKeyFor, type OutcomeResult, type TranscriptCost } from './quality.ts';
+import { GUIDANCE_INSTRUCTION, OUTCOMES, countFailures, ensureQualityTable, isOverrideUsed, namesTask, readTranscriptCost, recordOutcome, taskKeyFor, type OutcomeResult, type TranscriptCost } from './quality.ts';
 import { requireSession, type Session } from './sessions.ts';
 import { currentIdentity, type ToolContext } from './tools.ts';
 
@@ -75,7 +75,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
   };
 
   /** One quality line for a developer session, with cost read from its own transcript. */
-  const outcomeLine = (caller: Session, target: Session, task: string, outcome: (typeof OUTCOMES)[number], extra: { round?: number | null; testsPassed?: number | null; testsFailed?: number | null; note?: string | null } = {}): OutcomeResult => {
+  const outcomeLine = (caller: Session, target: Session, task: string, outcome: (typeof OUTCOMES)[number], extra: { overrideItem?: number | null; round?: number | null; testsPassed?: number | null; testsFailed?: number | null; note?: string | null } = {}): OutcomeResult => {
     ensureQualityTable(db);
     const path = target.claude_session_id === null ? null : readers.findTranscript(target.claude_session_id);
     const cost = path === null ? null : readCost(path);
@@ -368,7 +368,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
     'restart_developer',
     {
       description:
-        'Architect only, for your own developer after two nudges (or when it died): stops it and relaunches it with its original task in the same worktree, told to check its branch for earlier work. Refused while paused. Records a restarted quality line. Refused, with an instruction, when the task already failed twice (sent back, restarted or abandoned) unless override_item is the id of a question you raised that the user has answered. Returns the new session.',
+        'Architect only, for your own developer after two nudges (or when it died): stops it and relaunches it with its original task in the same worktree, told to check its branch for earlier work. Refused while paused. Records a restarted quality line. Refused, with an instruction, when the task already failed twice (sent back, restarted or abandoned) unless override_item is the id of a question you raised that the user has answered, that names the task number, and that was not used for an earlier restart. Returns the new session.',
       inputSchema: { session_id: z.number().int().positive(), override_item: z.number().int().positive().optional().describe('Id of an answered question you raised after two failures') },
     },
     ({ session_id, override_item }) =>
@@ -382,9 +382,13 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         if (stored === undefined) throw new Error(`No stored task for session #${session_id}. Launch a new developer with launch_developer instead.`);
         const taskKey = taskKeyFor(stored.label, stored.task);
         const project = projectName(target);
+        let used: number | null = null;
         if (countFailures(db, project, taskKey) >= 2) {
           const item = override_item === undefined ? undefined : getItem(db, override_item);
-          const ok = item !== undefined && item.kind === 'question' && item.raised_by === caller.id && item.answer !== null && item.state !== 'open';
+          // One answered question lets one restart through, for the task it names.
+          const ok =
+            item !== undefined && item.kind === 'question' && item.raised_by === caller.id && item.answer !== null && item.state !== 'open' && namesTask(item.body, taskKey) && !isOverrideUsed(db, item.id);
+          if (ok) used = item.id;
           if (!ok) throw new Error(`Restart refused: task ${taskKey} already failed twice. seek_guidance: true. ${GUIDANCE_INSTRUCTION}`);
         }
         const stopped = await stopSession(ctx.launch, session_id);
@@ -400,7 +404,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         });
         // Keep the original task, so a second restart does not repeat the restart line.
         saveSessionTask(db, result.session.id, stored.label, stored.task);
-        const line = outcomeLine(caller, target, taskKey, 'restarted');
+        const line = outcomeLine(caller, target, taskKey, 'restarted', { overrideItem: used });
         return {
           session: result.session,
           replaced_session_id: session_id,

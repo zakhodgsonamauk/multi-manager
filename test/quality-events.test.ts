@@ -11,6 +11,7 @@ import {
   ensureQualityTable,
   listQualityEvents,
   modelForSession,
+  namesTask,
   readTranscriptCost,
   recordOutcome,
   sumTranscriptCost,
@@ -133,4 +134,29 @@ test('task numbers come from the label or the task file path', () => {
   assert.equal(taskKeyFor('044-outcomes', 'x'), '044');
   assert.equal(taskKeyFor('outcomes', 'Read docs/multi-manager/improvements/tasks/044-outcome-lines.md first'), '044');
   assert.equal(taskKeyFor('login', 'build the login form'), 'login');
+});
+
+test('a repeat of the same session, outcome and round writes no second row and does not raise seek_guidance', (t) => {
+  const { db, arch, dev } = setup(t);
+  const d = dev();
+  const rec = (round: number) => recordOutcome(db, { project: 'alpha', task: '48', outcome: 'sent_back', round, reviewedBy: arch.id, session: d, cost: null });
+  const first = rec(1);
+  const again = rec(1);
+  assert.equal(again.duplicate, true);
+  assert.equal(again.event_id, first.event_id);
+  assert.deepEqual([first.seek_guidance, again.seek_guidance, again.failures], [false, false, 1]);
+  assert.equal(listQualityEvents(db, 'alpha', '048').length, 1);
+  // A different round is a real second send-back.
+  const second = rec(2);
+  assert.equal(second.duplicate, undefined);
+  assert.equal(second.seek_guidance, true);
+  assert.equal(listQualityEvents(db, 'alpha', '048').length, 2);
+});
+
+test('namesTask matches the task number or label as a whole word', () => {
+  assert.equal(namesTask('Task 044 failed twice', '044'), true);
+  assert.equal(namesTask('task 44 failed twice', '044'), true);
+  assert.equal(namesTask('task 0440 failed twice', '044'), false);
+  assert.equal(namesTask('the login form failed twice', 'login'), true);
+  assert.equal(namesTask('something failed twice', '044'), false);
 });

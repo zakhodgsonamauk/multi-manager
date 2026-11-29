@@ -19,6 +19,9 @@ import {
   bandLine,
   buildView,
   digestLine,
+  MODEL_BANDS,
+  modelRow,
+  modelsLine,
   reviewLine,
   workLine,
   checkInText,
@@ -53,6 +56,8 @@ const TITLE = 'Multi-Manager'
 const POLL_MS = 15_000
 /** The process snapshot behind `resources` is the costly call: refresh it at most this often unless a button asks. */
 const RESOURCES_MS = 60_000
+/** The scorecard changes only when a task ends: ask every five minutes, and right after a fresh poll request. */
+const SCORECARD_MS = 300_000
 /** How long a check-in waits for the roster's digest before it goes through unchanged. */
 const DIGEST_WAIT_MS = 4000
 /** The panel starts a check-in this long after the last one it ran (the first: after it took over). */
@@ -70,6 +75,8 @@ const sendingItems = atom({ plugin: 'multi-manager', key: 'sendingItems' } as co
 const paneNotes = atom({ plugin: 'multi-manager', key: 'paneNotes' } as const, [])
 const recentAnswers = atom({ plugin: 'multi-manager', key: 'recentAnswers' } as const, [])
 const expandedInfo = atom({ plugin: 'multi-manager', key: 'expandedInfo' } as const, [])
+const isModelsOpen = atom({ plugin: 'multi-manager', key: 'isModelsOpen' } as const, false)
+const modelsBand = atom({ plugin: 'multi-manager', key: 'modelsBand' } as const, 'middle')
 const isDigestOpen = atom({ plugin: 'multi-manager', key: 'isDigestOpen' } as const, false)
 const isRecentOpen = atom({ plugin: 'multi-manager', key: 'isRecentOpen' } as const, false)
 const lastCheck = atom({ plugin: 'multi-manager', key: 'lastCheck' } as const, null)
@@ -84,6 +91,8 @@ let isPolling = false
 /** A button asked for fresh data while a poll ran: poll again when it ends. */
 let isPollWanted = false
 let resources: { at: number; value: RosterResources } | undefined
+/** Last model_scorecard answer; `value` stays undefined while the tool is missing (older roster), and that is not an error. */
+let scorecard: { at: number; value: unknown } | undefined
 let isPaneAutoOpened = false
 /** When the panel's next check-in is due; set once it is the front desk. */
 let nextCheckIn: number | undefined
@@ -152,8 +161,12 @@ const poll = async ($: Engine, options: { fresh?: boolean } = {}): Promise<void>
     if (settled.slice(0, 3).every(r => r.status === 'rejected')) throw failed[0]
     const [status, health, items, freshResources] = settled.map(r => (r.status === 'fulfilled' ? r.value : undefined))
     if (freshResources !== undefined) resources = { at: now, value: freshResources as RosterResources }
+    if (scorecard === undefined || options.fresh === true || now - scorecard.at >= SCORECARD_MS) {
+      // Quiet on purpose: a missing or failing scorecard never blanks the pane, adds a note or forces a reconnect.
+      scorecard = { at: now, value: await roster($, 'model_scorecard').catch(() => undefined) }
+    }
     const view = buildView(
-      { status, health, items, resources: resources?.value ?? (settled[3].status === 'rejected' ? undefined : []), failures: failed.map(e => oneLine(message(e), 160)) },
+      { status, health, items, scorecard: scorecard.value, resources: resources?.value ?? (settled[3].status === 'rejected' ? undefined : []), failures: failed.map(e => oneLine(message(e), 160)) },
       now,
     )
     // A failed call may mean the server restarted: reconnect next time.
@@ -666,6 +679,8 @@ export const register: Register = on => {
     const recent = pruneAnswered(await read($, recentAnswers), now)
     const isRecentShown = await read($, isRecentOpen)
     const isDigestShown = await read($, isDigestOpen)
+    const isModelsShown = await read($, isModelsOpen)
+    const modelsBandNow = await read($, modelsBand)
 
     const waiting = view.action.map(item => {
       const from = item.raisedBy === null ? '' : ` from ${item.raisedBy}${item.isRaiserStopped ? ' (stopped)' : ''}`
@@ -938,6 +953,27 @@ export const register: Register = on => {
         ))}
         {digestItems.length > 0 && infoHeader}
         {isDigestShown && info}
+        {view.models !== null && view.models.totalTasks > 0 && (
+          <Button key="models-toggle" label={modelsLine(view.models, isModelsShown)} plain dimColor onPress={() => void update($, isModelsOpen, open => !open)} />
+        )}
+        {isModelsShown && view.models !== null && view.models.totalTasks > 0 && (
+          <Box flexDirection="column">
+            <Box flexDirection="row" gap={1}>
+              {MODEL_BANDS.map(b => (
+                <Button key={`models-band-${b}`} label={`${b === modelsBandNow ? '●' : '○'} ${b}`} plain dimColor={b !== modelsBandNow} onPress={() => void update($, modelsBand, () => b)} />
+              ))}
+            </Box>
+            {view.models.cells.filter(c => c.band === modelsBandNow).length === 0 && <Text dimColor>{'  '}Nothing recorded in the {modelsBandNow} band yet.</Text>}
+            {view.models.cells
+              .filter(c => c.band === modelsBandNow)
+              .map(c => (
+                <Text key={`models-row-${c.model}`} dimColor wrap="wrap">
+                  {'  '}
+                  {modelRow(c)}
+                </Text>
+              ))}
+          </Box>
+        )}
         {view.waiting.length === 0 && <Text dimColor>Nothing waiting.</Text>}
         {recent.length > 0 && (
           <Button

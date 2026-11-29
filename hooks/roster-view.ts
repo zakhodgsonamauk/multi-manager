@@ -1,7 +1,7 @@
 // Pure helpers for the front desk pane: turn the roster tools' JSON into what the pane draws,
 // the one-line summary, and which toasts are due. No `$` here, so the logic reads plainly.
 
-import type { PaneAnswered, PaneArchitect, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
+import type { PaneModelCell, PaneModels, PaneAnswered, PaneArchitect, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
 
 // The roster tools' answers, as far as the pane reads them (src/roster/status.ts, tools-health.ts,
 // monitor/enforce.ts). Everything is optional-safe: a field the roster stops sending draws as unknown.
@@ -168,6 +168,8 @@ export type RosterAnswers = {
   health?: unknown
   items?: unknown
   resources?: unknown
+  /** What model_scorecard answered; undefined when the tool is missing (an older roster): the Models section is then left out. */
+  scorecard?: unknown
   /** Plain lines for calls that failed outright (their answer is undefined). */
   failures?: readonly string[]
 }
@@ -330,7 +332,48 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
 
   const notes = [...(input.failures ?? [])]
   if (missing.length > 0) notes.push(`Some roster details did not load: ${missing.join(', ')}.`)
-  return { projects, waiting, action, info, lanes, isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+  return { projects, waiting, action, info, lanes, models: readModels(input.scorecard), isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+}
+
+/** The scorecard as the pane keeps it, or null for anything that is not one (the tool is missing or answered oddly). */
+export function readModels(value: unknown): PaneModels | null {
+  if (!isRecord(value) || !Array.isArray(value.cells)) return null
+  const cells = value.cells.filter(isRecord).flatMap((c): PaneModelCell[] => {
+    const band = c.band
+    if (typeof c.model !== 'string' || (band !== 'low' && band !== 'middle' && band !== 'high')) return []
+    return [
+      {
+        model: c.model,
+        band,
+        tasks: num(c.tasks),
+        mergeRateText: typeof c.merge_rate_text === 'string' ? c.merge_rate_text : 'not enough data yet',
+        isRateKnown: isRecord(c.merge_rate),
+        avgRounds: numOrNull(c.avg_rounds),
+        restarts: num(c.restarts),
+        abandoned: num(c.abandoned),
+        costPerMerged: numOrNull(c.cost_per_merged),
+        costMissing: num(c.cost_missing),
+      },
+    ]
+  })
+  return { totalTasks: num(value.total_tasks, cells.reduce((n, c) => n + c.tasks, 0)), cells }
+}
+
+export const MODEL_BANDS = ['low', 'middle', 'high'] as const
+
+/** The collapsed Models line: "Models: 12 tasks recorded, not enough data yet". */
+export function modelsLine(models: PaneModels, isOpen: boolean): string {
+  const known = models.cells.filter(c => c.isRateKnown).length
+  const detail = known === 0 ? 'not enough data yet' : `${known} of ${models.cells.length} model and band groups have enough data`
+  return `${isOpen ? '▾' : '▸'} Models: ${plural(models.totalTasks, 'task')} recorded, ${detail}`
+}
+
+/** One table row of the expanded Models section: model, counts, first-time rate, rounds, restarts, abandoned, cost. */
+export function modelRow(c: PaneModelCell): string {
+  const name = c.model.charAt(0).toUpperCase() + c.model.slice(1)
+  const rounds = c.avgRounds === null ? 'no merges yet' : `${c.avgRounds} rounds to merge`
+  const cost = c.costPerMerged === null ? 'no cost yet' : `${money(c.costPerMerged)} per merged task${c.costMissing > 0 ? ` (cost missing on ${c.costMissing})` : ''}`
+  return `${name}: ${plural(c.tasks, 'task')} · first time ${c.mergeRateText} · ${rounds} · ${c.restarts} restarted · ${c.abandoned} abandoned · ${cost}`
 }
 
 /** Sign-offs, questions and blockers need the user; everything else is information. A category the roster sends wins. */

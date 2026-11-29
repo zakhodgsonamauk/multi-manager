@@ -400,11 +400,28 @@ test('restart_developer writes a restarted line; a task with two failures refuse
   assert.equal(requireSession(db, first.session.id).state, 'running');
 
   // An open question is not an answer; an answered one is.
-  const q = raiseItem(db, { kind: 'question', body: 'failed twice', raisedBy: arch.id, addressedTo: desk.id });
+  const q = raiseItem(db, { kind: 'question', body: 'task login failed twice', raisedBy: arch.id, addressedTo: desk.id });
   await assert.rejects(call('restart_developer', { session_id: first.session.id, override_item: q.id }), /seek_guidance/);
   answerItem(db, q.id, 'try once more');
   const third = await call('restart_developer', { session_id: first.session.id, override_item: q.id });
   assert.notEqual(third.session.id, first.session.id);
   assert.equal(third.seek_guidance, true, 'still told to stop after this one');
   assert.equal(listQualityEvents(db, 'alpha', 'login').filter((e) => e.outcome === 'restarted').length, 2);
+});
+
+test('an override question must name the task and is used once', async (t) => {
+  const { db, desk, arch, dev, call } = await setup(t);
+  const first = await call('restart_developer', { session_id: dev.id });
+  await call('record_outcome', { task: 'login', session_id: first.session.id, outcome: 'sent_back', round: 1 });
+  // Answered, raised by the architect, but it does not name the task: refused.
+  const vague = raiseItem(db, { kind: 'question', body: 'that failed twice', raisedBy: arch.id, addressedTo: desk.id });
+  answerItem(db, vague.id, 'try once more');
+  await assert.rejects(call('restart_developer', { session_id: first.session.id, override_item: vague.id }), /seek_guidance/);
+  // Names the task: allowed once, and recorded on the restarted row.
+  const good = raiseItem(db, { kind: 'question', body: 'login failed twice, what now?', raisedBy: arch.id, addressedTo: desk.id });
+  answerItem(db, good.id, 'try once more');
+  const third = await call('restart_developer', { session_id: first.session.id, override_item: good.id });
+  assert.equal(listQualityEvents(db, 'alpha', 'login').filter((e) => e.input_ref === `override:${good.id}`).length, 1);
+  // The same item cannot let a second restart through.
+  await assert.rejects(call('restart_developer', { session_id: third.session.id, override_item: good.id }), /seek_guidance/);
 });

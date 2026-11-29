@@ -54,6 +54,7 @@ import { statusSummary, type StatusSummary } from './status.ts';
 import { registerPauseTools } from './tools-pause.ts';
 import { registerMonitorTools } from './tools-monitor.ts';
 import { registerHealthTools } from './tools-health.ts';
+import { registerScorecardTools } from './tools-scorecard.ts';
 import { registerVoiceTools } from './tools-voice.ts';
 import { registerRecoveryTools } from './tools-recovery.ts';
 import { registerTidyTools } from './tools-tidy.ts';
@@ -670,6 +671,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
   registerPauseTools(server, ctx);
   registerMonitorTools(server, ctx);
   registerHealthTools(server, ctx);
+  registerScorecardTools(server, ctx);
   registerVoiceTools(server, ctx);
   registerRecoveryTools(server, ctx);
   registerTidyTools(server, ctx);

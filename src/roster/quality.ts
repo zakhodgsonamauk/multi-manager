@@ -77,6 +77,8 @@ export interface QualityEvent {
   duration_ms: number | null;
   note: string | null;
   reviewed_by: number | null;
+  /** "override:<item id>" on a restart that an answered question let through. */
+  input_ref: string | null;
 }
 
 /** Task numbers compare as 3-digit strings: "44", "044" and 44 are the same task. */
@@ -211,6 +213,8 @@ export interface OutcomeInput {
   note?: string | null;
   reviewedBy: number | null;
   goalId?: number | null;
+  /** The answered question that let a restart through; stored on the row so it cannot be used again. */
+  overrideItem?: number | null;
   session: { id: number; model: string | null; complexity: number | null; clarity: number | null; created_at: string; role: string };
   cost: TranscriptCost | null;
 }
@@ -223,18 +227,29 @@ export interface OutcomeResult {
   seek_guidance: boolean;
   instruction?: string;
   cost_note?: string;
+  /** True when this exact session + outcome + round was already recorded: no second row was written. */
+  duplicate?: true;
 }
 
 export function recordOutcome(db: DatabaseSync, input: OutcomeInput, now: Date = new Date()): OutcomeResult {
   ensureQualityTable(db);
   const task = normaliseTask(input.task);
+  const same = one<{ id: number; model: string | null }>(
+    db.prepare('SELECT id, model FROM quality_events WHERE session_id = ? AND project = ? AND task = ? AND outcome = ? AND round IS ? ORDER BY id LIMIT 1').get(input.session.id, input.project, task, input.outcome, input.round ?? null),
+  );
+  if (same !== undefined) {
+    // An accidental repeat must not count as a second failure.
+    const repeats = countFailures(db, input.project, task);
+    const again = FAILURES.includes(input.outcome) && repeats >= 2;
+    return { event_id: same.id, task, model: same.model, failures: repeats, seek_guidance: again, duplicate: true, ...(again ? { instruction: GUIDANCE_INSTRUCTION } : {}) };
+  }
   const model = modelForSession(db, input.session, now.getTime());
   const started = Date.parse(input.session.created_at);
   const result = db
     .prepare(
       `INSERT INTO quality_events (ts, source, project, goal_id, task, session_id, role, model, complexity, clarity, round, outcome,
-         tests_passed, tests_failed, tokens_in, tokens_out, cost_usd, duration_ms, note, reviewed_by)
-       VALUES (?, 'review-return', ?, ?, ?, ?, 'builder', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         tests_passed, tests_failed, tokens_in, tokens_out, cost_usd, duration_ms, note, reviewed_by, input_ref)
+       VALUES (?, 'review-return', ?, ?, ?, ?, 'builder', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       iso(now),
@@ -255,6 +270,7 @@ export function recordOutcome(db: DatabaseSync, input: OutcomeInput, now: Date =
       Number.isFinite(started) ? Math.max(0, now.getTime() - started) : null,
       input.note ?? null,
       input.reviewedBy,
+      input.overrideItem == null ? null : `override:${input.overrideItem}`,
     );
   const failures = countFailures(db, input.project, task);
   const seek = FAILURES.includes(input.outcome) && failures >= 2;
@@ -272,4 +288,17 @@ export function recordOutcome(db: DatabaseSync, input: OutcomeInput, now: Date =
 export function listQualityEvents(db: DatabaseSync, project: string, task: string): QualityEvent[] {
   ensureQualityTable(db);
   return many<QualityEvent>(db.prepare('SELECT * FROM quality_events WHERE project = ? AND task = ? ORDER BY id').all(project, normaliseTask(task)));
+}
+
+/** True when this answered question already let a restart through (any task). */
+export function isOverrideUsed(db: DatabaseSync, itemId: number): boolean {
+  ensureQualityTable(db);
+  return one(db.prepare('SELECT 1 AS x FROM quality_events WHERE input_ref = ? LIMIT 1').get(`override:${itemId}`)) !== undefined;
+}
+
+/** Does the text name this task: its number or label as a whole word ("44" and "044" both match task 044). */
+export function namesTask(text: string, task: string): boolean {
+  const key = normaliseTask(task).toLowerCase();
+  const words = text.toLowerCase().split(/[^a-z0-9_-]+/).map((w) => (/^[0-9]+$/.test(w) ? normaliseTask(w) : w));
+  return words.includes(key);
 }

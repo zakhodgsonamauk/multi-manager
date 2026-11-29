@@ -82,6 +82,8 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     healthOverride: undefined as unknown,
     /** What front_desk_digest answers; undefined: the tool does not exist (an older roster). */
     digest: undefined as unknown,
+    /** What model_scorecard answers; undefined: the tool does not exist (an older roster). */
+    scorecard: undefined as unknown,
     /** What manager_digest answers (an architect's or project manager's own check-in); undefined: no such tool. */
     managerDigest: undefined as unknown,
     /** How many of the next ui.status calls throw. */
@@ -152,6 +154,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
       case 'front_desk_digest':
         if (roster.digest === undefined) throw new Error('Unknown tool: front_desk_digest')
         return roster.digest
+      case 'model_scorecard':
+        if (roster.scorecard === undefined) throw new Error('Unknown tool: model_scorecard')
+        return roster.scorecard
       case 'manager_digest':
         if (roster.managerDigest === undefined) throw new Error('Unknown tool: manager_digest')
         return roster.managerDigest
@@ -263,7 +268,7 @@ test('the pane lists projects, architects and waiting items on terminal and desk
     await ui.unmount()
   }
   // One round of each read tool, nothing written.
-  expect(fake.roster.calls.map(c => c.tool).sort()).toEqual(['list_items', 'resources', 'status', 'team_health'])
+  expect(fake.roster.calls.map(c => c.tool).sort()).toEqual(['list_items', 'model_scorecard', 'resources', 'status', 'team_health'])
   expect(fake.toolCalls('list_items')[0]?.args).toEqual({ states: ['open'] })
 })
 
@@ -1701,5 +1706,46 @@ test('the Working lane draws each session with what it is doing and how long ago
   const lines = await drawnLines(ui)
   expect(lines.some(l => l.trim() === 'mm-arch-shop (architect) — waiting on a helper agent, 5 min ago')).toBe(true)
   expect(lines.some(l => l.trim() === 'mm-shop-main-dev-001-cart (developer) — editing hooks/register.tsx, just now')).toBe(true)
+  await ui.unmount()
+})
+
+const SCORECARD = {
+  total_tasks: 12,
+  cells: [
+    { model: 'sonnet', band: 'middle', tasks: 8, merge_rate: null, merge_rate_text: 'not enough data yet', avg_rounds: 1.5, restarts: 1, abandoned: 0, cost_per_merged: 0.73, cost_missing: 0 },
+    { model: 'opus', band: 'high', tasks: 4, merge_rate: null, merge_rate_text: 'not enough data yet', avg_rounds: 1, restarts: 0, abandoned: 0, cost_per_merged: 2.1, cost_missing: 1 },
+  ],
+}
+
+test('the Models section is one line collapsed, shows the chosen band when expanded, and is left out for an older roster', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [] })
+  fake.roster.scorecard = SCORECARD
+  fake.install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Button', key: 'models-toggle' }))?.props.label).toBe('▸ Models: 12 tasks recorded, not enough data yet')
+  expect(await ui.find({ type: 'Text', text: /^\s*Sonnet:/ })).toBeUndefined()
+  await ui.press({ key: 'models-toggle' })
+  expect((await ui.find({ type: 'Button', key: 'models-toggle' }))?.props.label).toBe('▾ Models: 12 tasks recorded, not enough data yet')
+  expect((await ui.find({ type: 'Text', text: /^\s*Sonnet:/ }))?.text).toContain('Sonnet: 8 tasks · first time not enough data yet · 1.5 rounds to merge · 1 restarted · 0 abandoned · $0.73 per merged task')
+  expect(await ui.find({ type: 'Text', text: /^\s*Opus:/ })).toBeUndefined()
+  await ui.press({ key: 'models-band-high' })
+  expect((await ui.find({ type: 'Text', text: /^\s*Opus:/ }))?.text).toContain('(cost missing on 1)')
+  expect(await ui.find({ type: 'Text', text: /^\s*Sonnet:/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an older roster without model_scorecard shows no Models section and no error', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [] })
+  fake.install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'models-toggle' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /did not load|unavailable|Unknown tool/ })).toBeUndefined()
+  expect(fake.toolCalls('model_scorecard').length).toBeGreaterThan(0)
   await ui.unmount()
 })

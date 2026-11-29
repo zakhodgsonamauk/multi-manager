@@ -99,6 +99,24 @@ export type PaneLanes = {
   digest: { total: number; byProject: { project: string; count: number }[] };
 };
 
+/** One model in one difficulty band, from the roster's model_scorecard. */
+export type PaneModelCell = {
+  model: string;
+  band: 'low' | 'middle' | 'high';
+  tasks: number;
+  /** "83% (70%-91%)" or "not enough data yet". */
+  mergeRateText: string;
+  isRateKnown: boolean;
+  avgRounds: number | null;
+  restarts: number;
+  abandoned: number;
+  costPerMerged: number | null;
+  costMissing: number;
+};
+
+/** The pane's Models section; null when the roster has no model_scorecard tool. */
+export type PaneModels = { totalTasks: number; cells: PaneModelCell[] };
+
 /** Everything the pane, band and status line draw, built from one round of roster calls. */
 export type PaneView = {
   projects: PaneProject[];
@@ -109,6 +127,8 @@ export type PaneView = {
   /** Information-only items, newest first. */
   info: PaneItem[];
   lanes: PaneLanes;
+  /** Per-model scorecard (task 045); null when the roster is older than that. */
+  models: PaneModels | null;
   isPaused: boolean;
   /** Plain lines for sessions over a process limit. */
   overLimits: string[];
