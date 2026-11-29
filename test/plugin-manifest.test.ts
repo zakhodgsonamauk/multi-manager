@@ -80,6 +80,19 @@ test('the architect templates exist', () => {
   assert.match(readFileSync(join(root, 'templates', 'architect', 'progress.md'), 'utf8'), /Tick job id/);
 });
 
+test('acceptance criteria run through the task template, return template and workflow', () => {
+  const read = (...p: string[]) => readFileSync(join(root, ...p), 'utf8').replace(/\r\n/g, '\n');
+  const task = read('templates', 'architect', 'task.md');
+  assert.ok(task.indexOf('## Goal') < task.indexOf('## Acceptance criteria'), 'Acceptance criteria follows Goal');
+  assert.ok(task.indexOf('## Acceptance criteria') < task.indexOf('## Tests first'), 'Acceptance criteria precedes Tests first');
+  assert.match(read('templates', 'architect', 'return.md'), /acceptance criteri/i);
+  assert.match(read('commands', 'plan-goal.md'), /acceptance criteria/i);
+  const dispatch = read('commands', 'dispatch.md');
+  assert.ok(dispatch.includes('no gaps') && dispatch.includes('`question`'), 'dispatch runs the gap check');
+  assert.match(read('commands', 'review-return.md'), /acceptance criterion/i);
+  assert.match(read('briefings', 'developer.md'), /acceptance criteria .*definition of done/i);
+});
+
 test('commands/tick.md is the role-aware check-in tick', () => {
   const path = join(root, 'commands', 'tick.md');
   assert.ok(existsSync(path), 'missing commands/tick.md');

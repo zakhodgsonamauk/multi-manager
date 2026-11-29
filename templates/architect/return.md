@@ -8,6 +8,9 @@ Branch: `<branch>`. Last commit: `<sha>`.
 ## Tests run
 <Each command exactly as run, with its summary line(s) pasted verbatim.>
 
+## Acceptance criteria
+<Each criterion from the task file: met / not met, with the test name or evidence that shows it.>
+
 ## Screenshots (opened and judged)
 - `<path>`: <what it shows, and whether it looks right>
 

@@ -5,6 +5,9 @@ Goal #<G>. Branch: `<filled in at dispatch>`. Return report: `<tasks folder>/<NN
 ## Goal
 <What changes for the user, in plain words, and why it matters.>
 
+## Acceptance criteria
+<Numbered given/when/then lines, each one checked by a named test or a named piece of evidence.>
+
 ## Tests first
 <The failing tests to write before any code: file, test name, what each asserts.>
 
