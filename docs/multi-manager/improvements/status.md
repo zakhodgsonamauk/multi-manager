@@ -11,7 +11,7 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 
 Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: done 2026-11-29. Plan signed off 2026-11-29, item #2430 ("approve on the side pane changes").
 
-Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: awaiting sign-off.
+Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: in-progress. Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
 ## In flight
 - none
