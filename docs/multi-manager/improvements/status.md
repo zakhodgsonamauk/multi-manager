@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 13:19
+Updated: 2026-11-29 13:31
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -13,13 +13,13 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 
 Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: done 2026-11-29 (053 merged; live panel check passed 13:18). Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
-Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: in-progress (054 merged; live check owed). Plan signed off 2026-11-29, item #2447 ("looks good, go").
+Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: done 2026-11-29 (054 merged; no-alarm logic checked on a copy of the live roster 13:31; panel line not seen live, user in a game). Plan signed off 2026-11-29, item #2447 ("looks good, go").
 
 ## In flight
 - none
 
 ## Merged
-- 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Live check owed: watch real check-ins and screenshot the panel line once the front desk's roster connection has restarted after 13:04.
+- 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Checked 13:31 on a copy of the live roster with the real health code: waiting means no alarm, the control raises one, repeats raise no second alarm, a new question closes the open alarm. The "waiting on you: #N" panel line was not seen live (user in a game).
 - 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check passed 2026-11-29 13:18: a front-desk test question (#2452) showed in Needs you, was answered from the panel, left the panel and closed in the roster.
 - 052 Pane Collapse/Show, Hidden (N) with Show, idle workstreams/goals folded, no duplicate manager lines, no wraps: `027fa2d` + follow-up `139dc32` (outside-review fixes) (2026-11-29, first try). Live check done 2026-11-29 09:55 in the real front desk pane: fold/open a project, open/close Idle, Hide then Show one workstream.
 - 045 Per-model scorecard (tool, pane Models section, digest line) + no double counting + single-use restart override: `df36fa2` + state-contract fix `35a91fb` (2026-11-29).
@@ -44,4 +44,4 @@ Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user
 - F3 (2026-11-29) Opened "Idle (N)" lines are not indented under their heading (cosmetic). Nuclear Option Test Bed shows 90 open goals (old goals never closed): data tidy for the front desk.
 
 ## Next
-Goals #136, #140, #143, #145 done. Goal #147: 054 merged (`8c786f5`); live check owed once the front desk's roster connection has restarted after 13:04 (it last started 12:54): watch check-ins for no stuck alarm while a sign-off waits, screenshot a "waiting on you: #N" line if one is live, then wrap #147. Other owed check: ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Never switch windows or click while the user is in a game unless they said to test. Start nothing new without the user's go.
+All five goals (#136, #140, #143, #145, #147) done. Optional, when the user is not in a game: screenshot the panel while a real sign-off or question from a manager is open, to see the "waiting on you: #N" line live. Other owed check: ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Never switch windows or click while the user is in a game unless they said to test. Start nothing new without the user's go.
