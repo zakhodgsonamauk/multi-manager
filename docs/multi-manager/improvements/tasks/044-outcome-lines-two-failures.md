@@ -1,6 +1,6 @@
 # 044 — Record how every task turns out, its real cost, and pause after two failures
 
-Goal #140. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/044-outcome-lines-two-failures.return.md` on that branch.
+Goal #140. Branch: `worktree-mm-multi-manager-improvements-dev-044-outcomes` (dev session #882, Sonnet, complexity 4, clarity 4). Return report: `docs/multi-manager/improvements/tasks/044-outcome-lines-two-failures.return.md` on that branch.
 
 ## Goal
 Today nothing records whether a task was merged or sent back, so no model can be scored (`docs/multi-manager/quality-metrics/findings.md`

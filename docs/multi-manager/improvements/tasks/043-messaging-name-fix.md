@@ -1,6 +1,6 @@
 # 043 — Launched tabs answer messages under their own name
 
-Goal #140. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/043-messaging-name-fix.return.md` on that branch.
+Goal #140. Branch: `worktree-mm-multi-manager-improvements-dev-043-msg-name` (dev session #879, Sonnet, complexity 3, clarity 4). Return report: `docs/multi-manager/improvements/tasks/043-messaging-name-fix.return.md` on that branch.
 
 ## Goal
 Tabs started by a project manager (and the developers those architects start) show up for cross-session messages under the

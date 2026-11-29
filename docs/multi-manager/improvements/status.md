@@ -7,10 +7,13 @@ Updated: 2026-11-29 08:25
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: in-progress.
 Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 
-Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: awaiting-signoff.
+Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: in-progress (signed off 2026-11-29, item #2410, "approve").
 
 ## In flight
-- 039 Doing-now line: dev session #878, tab `mm-multi-manager-improvements-dev-039-doing-now`, branch `worktree-mm-multi-manager-improvements-dev-039-doing-now`, round 1.
+- 039 Doing-now line: dev session #878, branch `worktree-mm-multi-manager-improvements-dev-039-doing-now`, round 2 (send-back: no sleeping hook process, no temp-file throttle).
+- 043 Messaging-name fix: dev session #879, branch `worktree-mm-multi-manager-improvements-dev-043-msg-name`, round 1.
+- 044 Outcome lines + two-failures pause: dev session #882, branch `worktree-mm-multi-manager-improvements-dev-044-outcomes`, round 1.
+- 046 Fast outside reviewer: dev session #883, branch `worktree-mm-multi-manager-improvements-dev-046-outside-review`, round 1.
 
 ## Merged
 - 038 Needs-you lanes + Updates digest line: `3a5ba59` + type fix `886b2fe` (2026-11-29). The live pane shows In review only after the front desk's roster connection restarts.
@@ -19,9 +22,6 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 043 (goal #140) Launched tabs answer messages under their own name: waits for sign-off. First.
-- 044 (goal #140) Outcome lines, real cost, two-failures pause: waits for sign-off.
-- 046 (goal #140) Fast outside reviewer with hard time limit: waits for sign-off.
 - 045 (goal #140) Per-model scorecard (tool, pane, digest line): waits for 044 and 039.
 
 ## Paused / parked

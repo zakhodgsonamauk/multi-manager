@@ -1,6 +1,6 @@
 # 046 — Fast outside reviewer on returned tasks, with a hard time limit
 
-Goal #140. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/046-fast-outside-reviewer.return.md` on that branch.
+Goal #140. Branch: `worktree-mm-multi-manager-improvements-dev-046-outside-review` (dev session #883, Sonnet, complexity 2, clarity 4). Return report: `docs/multi-manager/improvements/tasks/046-fast-outside-reviewer.return.md` on that branch.
 
 ## Goal
 Give every returned task a second, non-Claude look, so blind spots shared by Claude models get caught
