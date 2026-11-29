@@ -97,3 +97,15 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
   - Note: three single reviews ran together with the panel, so times may be a little slower than alone; the tool's "about 25 s" claim did not hold on real diffs.
 - Decision: hard limit 3 minutes from start (slowest single 2.0 min, panel 2.8 min). Past it the architect cancels and carries on without the outside review. Slowest single review is under 5 minutes, so the outside review applies to every task (complexity 1-3 single review, 4-5 or shared files a `fast` panel).
 - Who: the developer (task 046).
+
+## 2026-11-29 — Task 052: pane Collapse/Show and clutter (goal #143)
+
+- Context: user asked for Collapse/Show and a way back from Hide; the 09:07 screenshot showed five kinds of clutter (old-connection warning, one line per idle workstream, old goals wrapping, project manager listed twice, buttons wrapping).
+- Decision: one larger task (052), per the user's "I prefer larger iterations rather than reviewing tiny changes".
+- Decision: "Hide" stays (it archives, nothing deleted), and becomes reversible: the roster's `status` gains an additive `hidden` list, and the pane ends Projects with a folded "Hidden (N)" line whose Show buttons un-archive. Alternative rejected: the pane calling `list_projects`/`list_workstreams` itself (two more calls per refresh, and the pane would rebuild the hidden rule).
+- Decision: projects fold to one line; default open when anything runs, folded when idle; choice remembered per viewer in a pane setting.
+- Decision: idle workstreams fold into one "Idle (N)" line per project; goals of workstreams with no running architect fold into "Other open goals (N)".
+- Decision: Working lists developers, plus a manager only when its doing-now line is not idle. Idle managers appear once, under Projects. This removes the project-manager duplicate and the same duplicate for architects.
+- Decision: lines with a button never wrap: text is cut with "…"; process counts go last so they are cut first.
+- Decision: the "did not load" note stays as a check but becomes one plain line telling the reader to restart the front desk; it disappears once the front desk's roster connection is current.
+- Order with usage-efficiency (#877): its task 051 (front desk fresh start) is in flight and edits `hooks/register.tsx` and `hooks/roster-view.ts`. 052 is dispatched only after 051 merges.

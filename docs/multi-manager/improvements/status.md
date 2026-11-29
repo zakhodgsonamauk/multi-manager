@@ -1,13 +1,15 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 08:25
+Updated: 2026-11-29 09:20
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
 Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: done 2026-11-29 (signed off item #2410, "approve").
+
+Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: awaiting sign-off.
 
 ## In flight
 - none
@@ -24,6 +26,7 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
+- 052 Pane Collapse/Show + Hidden (N) with Show + clutter fixes: `improvements/tasks/052-pane-collapse-show-tidy.md`. Waits for the plan sign-off and for usage-efficiency 051 to merge (same pane files).
 
 ## Paused / parked
 - none
@@ -32,4 +35,4 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - none
 
 ## Next
-Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Start nothing new without the user's go.
+Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143: plan sign-off raised; build nothing before the answer; dispatch 052 after 051 merges. Start nothing new without the user's go.
