@@ -190,3 +190,21 @@ test('itemCategory maps the five kinds, and list_items rows carry the category',
   raiseItem(db, { kind: 'done', body: 'd', addressedTo: desk.id });
   assert.deepEqual(listItems(db, { addressedTo: desk.id }).map((i) => [i.kind, i.category]), [['question', 'action'], ['done', 'info']]);
 });
+
+test('asksUserToDecide: true for asks, false for plain reports (task 053)', async () => {
+  const { asksUserToDecide } = await import('../src/roster/items.ts');
+  for (const s of [
+    'Please show the user this draft of the standing rules and set them only if they agree.',
+    'Ask the user whether to deploy.',
+    'Can you confirm the new limits?',
+    "Needs the user's go before merging.",
+    'Does the user approve the plan?',
+  ]) assert.equal(asksUserToDecide(s), true, s);
+  for (const s of [
+    'Task 052 merged, tests pass.',
+    'Done: 3 files changed, you can see the diff in the report.',
+    'Approved plan from #2410 is now in progress.',
+    'Why did the build fail? Logged in progress.md.',
+    'Signed off by the user earlier (#2438); dispatching 053.',
+  ]) assert.equal(asksUserToDecide(s), false, s);
+});

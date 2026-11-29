@@ -121,7 +121,8 @@ for (const [role, patterns] of Object.entries(required)) {
     // 8000, up from 7500: cheaper-helper model line and the fresh-restart line (task 028).
     // 8500, up from 8000: the waiting bullet (task 048).
     // 9000, up from 8500: the front desk's fresh-start lines (task 051).
-    assert.ok(text.length < 9000, `${role}.md is ${text.length} characters`);
+    // 9600, up from 9000: the user-decision rule and the front desk's question-item steps (task 053).
+    assert.ok(text.length < 9600, `${role}.md is ${text.length} characters`);
   });
 }
 
@@ -270,4 +271,16 @@ test('the front desk briefing tells it to write the handover note and show the o
   const desk = readFileSync(join(import.meta.dirname, '..', 'briefings/front-desk.md'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(desk, /`front_desk_note`/);
   assert.ok(desk.includes('"Fresh start: my conversation had grown large, so I started over from the roster and my handover note."'));
+});
+
+test('every briefing and command that raises items carries the user-decision rule; the front desk raises its questions first (task 053)', () => {
+  const rule = 'A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.';
+  const root = join(import.meta.dirname, '..');
+  for (const f of ['briefings/front-desk.md', 'briefings/project-manager.md', 'briefings/architect.md', 'briefings/developer.md', 'commands/tick.md', 'commands/pm-intake.md', 'commands/plan-goal.md']) {
+    assert.ok(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n').includes(rule), f);
+  }
+  const desk = read('front-desk');
+  assert.ok(desk.includes('raise_item` kind `question'), 'raise_item kind `question`');
+  assert.ok(desk.includes('answer_item` with their words verbatim'), 'answer_item with their words verbatim');
+  assert.ok(desk.indexOf('raise_item` kind `question') < desk.indexOf('then ask in chat'));
 });

@@ -42,3 +42,5 @@ The pane swallows check-ins with nothing to act on, so a tick that reaches you h
   - `nudge`: `SendMessage` it "Are you stuck? Report via the roster, or carry on." Then `record_nudge` with its `id`. Project managers are nudged and reported the same way as architects.
   - `report`: tell the user plainly which session, what state, and the `reason` verbatim. Ask what to do.
 - refresh_due: for each entry, `SendMessage` that manager the entry's `message`, once.
+
+A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

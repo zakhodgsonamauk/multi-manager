@@ -254,7 +254,8 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     .filter(i => i.state === 'open')
     .map(i => {
       const named = raisedBy.get(i.id)
-      const raiser = named ?? (typeof i.raised_by === 'string' ? i.raised_by : null)
+      // The front desk's own questions to the user show "front desk" as who asked, not its session name.
+      const raiser = raiserRole.get(i.id) === 'front-desk' ? 'front desk' : (named ?? (typeof i.raised_by === 'string' ? i.raised_by : null))
       return {
         id: i.id,
         kind: i.kind,

@@ -84,3 +84,40 @@ test('an item for the front desk gets no nudge, any kind; one for an architect o
   const toArch = (await fromPm('raise_item', { kind: 'question', body: 'x', addressed_to: arch.id })).json();
   assert.deepEqual(toArch.nudge, { to: arch.name, message: `check roster item #${toArch.item.id}` });
 });
+
+test('front desk raising its own question or signoff: no nudge, lands in needs_action; answering closes it with no nudge (task 053)', async (t) => {
+  const { desk, as } = await world(t);
+  const call = await as(desk.id, 'front-desk');
+  for (const kind of ['question', 'signoff']) {
+    const raised = (await call('raise_item', { kind, body: 'Deploy now?' })).json();
+    assert.equal(raised.item.addressed_to, desk.id);
+    assert.equal(raised.nudge, null);
+    assert.equal(raised.nudge_skipped, 'front_desk_pane');
+    assert.match(raised.note, /Shown in your panel's Needs you\. When the user answers in chat, call answer_item with their words verbatim\./);
+    const status = (await call('status')).json();
+    assert.ok(status.needs_action.some((i: Json) => i.id === raised.item.id), `${kind} is in needs_action`);
+    const answered = (await call('answer_item', { item_id: raised.item.id, answer: '  yes, go  ' })).json();
+    assert.equal(answered.item.answer, '  yes, go  ');
+    assert.equal(answered.item.state, 'closed');
+    assert.equal(answered.nudge, null);
+    assert.equal(answered.nudge_skipped, 'own_question');
+  }
+});
+
+test("an architect's answered question still nudges the architect (task 053)", async (t) => {
+  const { desk, arch, as } = await world(t);
+  const raised = (await (await as(arch.id, 'architect'))('raise_item', { kind: 'question', body: 'x' })).json();
+  const answered = (await (await as(desk.id, 'front-desk'))('answer_item', { item_id: raised.item.id, answer: 'yes' })).json();
+  assert.equal(answered.item.state, 'answered');
+  assert.deepEqual(answered.nudge, { to: arch.name, message: `check roster item #${raised.item.id}` });
+});
+
+test('raise_item info that asks the user to decide is saved with a warning; a plain report has none (task 053)', async (t) => {
+  const { arch, as } = await world(t);
+  const call = await as(arch.id, 'architect');
+  const ask = (await call('raise_item', { kind: 'info', body: 'Please show the user this draft of the standing rules and set them only if they agree.' })).json();
+  assert.equal(ask.item.kind, 'info');
+  assert.match(ask.warning, /seems to ask the user to decide/);
+  const plain = (await call('raise_item', { kind: 'info', body: 'Task 052 merged, tests pass.' })).json();
+  assert.equal(plain.warning, undefined);
+});

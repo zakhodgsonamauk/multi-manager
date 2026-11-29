@@ -12,3 +12,5 @@ Plan a goal. Arguments: $ARGUMENTS
 6. Testing approach: the unit and end-to-end tests, plus your own browser click-through of every user-facing change, judging UI design and flow.
 7. `status.md`: list the tasks under Queued, in order. Log dated decisions. Commit the state files on your workstream branch.
 8. As the approval rules require: `raise_item` kind `signoff` with the plan in a few lines, the testing approach, and the paths to `status.md` and the task files. `update_goal` to `awaiting-signoff`. `SendMessage` the reply's `nudge` only if it is not null (the front desk gets none: its pane picks the item up). Then stop. Build nothing until the answer arrives.
+
+A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

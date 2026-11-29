@@ -87,6 +87,34 @@ function defaultRoute(db: DatabaseSync, kind: ItemKind, raisedBy: number | null,
   return { addressedTo: frontDesk(db, now).id, watchedBy: null };
 }
 
+/**
+ * Phrases that mean "the user must decide this". Why: a manager once hid a user decision inside an `info` item (#2434),
+ * so the side panel showed it as a plain update. These phrases are checked in `asksUserToDecide` to warn the raiser.
+ */
+const DECISION_PHRASES: readonly RegExp[] = [
+  /\bask the user\b/i,
+  /\bif the user agrees?\b/i,
+  /\bonly if they agree\b/i,
+  /\buser'?s go\b/i,
+  /\buser to decide\b/i,
+  /\bconfirm with the user\b/i,
+];
+const USER_WORD = /\b(user|you|your)(?:'s)?\b/i;
+const APPROVAL_WORD = /\b(approve|approval|sign ?off)\b/i;
+
+/** True when an info note looks like it asks the user to decide something. Used only to warn: it never blocks. */
+export function asksUserToDecide(body: string): boolean {
+  if (DECISION_PHRASES.some((p) => p.test(body))) return true;
+  const sentences = body.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [];
+  return sentences.some((s) => {
+    if (s.trim().endsWith('?') && USER_WORD.test(s)) return true;
+    return APPROVAL_WORD.test(s) && /\b(user|you|your)(?:'s)?\b/i.test(s) && !/\b(approved|signed off)\b/i.test(s);
+  });
+}
+
+export const INFO_DECISION_WARNING =
+  'This note seems to ask the user to decide. A decision must be a question or signoff item: raise it as one (and close this note).';
+
 export function raiseItem(db: DatabaseSync, input: ItemInput, now: Date = new Date()): Item {
   if (!(ITEM_KINDS as readonly string[]).includes(input.kind)) throw new Error(`Unknown item kind "${input.kind}"`);
   if (input.body.trim() === '') throw new Error('An item needs a body');

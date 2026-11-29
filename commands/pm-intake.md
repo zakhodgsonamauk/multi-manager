@@ -11,3 +11,5 @@ Project manager intake for one piece of input. Arguments: $ARGUMENTS
 5. Report one line back to the front desk: `raise_item` kind `info` with piece, workstream, goal number, and the architect launched or nudged. The front desk's pane picks it up: send no message.
 
 Never approve a sign-off. Never build or dispatch developers.
+
+A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

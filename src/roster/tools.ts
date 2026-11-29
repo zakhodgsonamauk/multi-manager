@@ -21,7 +21,7 @@ import { claim, release } from './claims.ts';
 import type { FrontDeskProbe } from './identity.ts';
 import type { Env } from './db.ts';
 import { GOAL_STATES, createGoal, goalWithPlace, updateGoal } from './goals.ts';
-import { ITEM_KINDS, ITEM_STATES, answerItem, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
+import { ITEM_KINDS, ITEM_STATES, INFO_DECISION_WARNING, asksUserToDecide, answerItem, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
 import { listModelUsage, recordModelChange } from './model-ledger.ts';
 import { WORK_MODELS } from './models.ts';
 import {
@@ -345,7 +345,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'raise_item',
     {
       description:
-        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present). An info item, or any item addressed to the front desk, returns nudge null (the front desk\'s pane picks it up): send no message for it.',
+        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present). An info item, or any item addressed to the front desk, returns nudge null (the front desk\'s pane picks it up): send no message for it. The front desk raising a question or signoff for the user lands in its own Needs you lane; when the user answers in chat, it calls answer_item with their words verbatim. A decision for the user is always a `question` or `signoff` item, never inside an `info` item (an info note that asks for a decision returns a warning).',
       inputSchema: {
         kind: z.enum(ITEM_KINDS),
         body: z.string().min(1).describe('The text of the item'),
@@ -357,15 +357,26 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
       guard(() => {
         const item = raiseItem(db, { kind: a.kind, body: a.body, goalId: a.goal_id, raisedBy: currentIdentity(ctx).sessionId, addressedTo: a.addressed_to });
         // A note is collected in the front desk's digest: nobody is pinged for it.
-        if (item.kind === 'info') return { item, nudge: null, nudge_skipped: 'collected_in_digest', note: 'Collected in the front desk digest; no message needed.' };
+        if (item.kind === 'info') {
+          return {
+            item,
+            nudge: null,
+            nudge_skipped: 'collected_in_digest',
+            note: 'Collected in the front desk digest; no message needed.',
+            ...(asksUserToDecide(item.body) ? { warning: INFO_DECISION_WARNING } : {}),
+          };
+        }
         const watcher = watcherNudge(ctx, item);
         // The front desk's pane finds new items itself and starts a check-in within about a minute: no message needed.
         if (getSession(db, item.addressed_to)?.role === 'front-desk') {
+          const own = item.raised_by === item.addressed_to;
           return {
             item,
             nudge: null,
             nudge_skipped: 'front_desk_pane',
-            note: "The front desk's pane picks this up; no message needed.",
+            note: own
+              ? "Shown in your panel's Needs you. When the user answers in chat, call answer_item with their words verbatim."
+              : "The front desk's pane picks this up; no message needed.",
             ...(watcher === undefined ? {} : { watcher_nudge: watcher }),
           };
         }
@@ -383,7 +394,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'answer_item',
     {
       description:
-        'Record the user\'s answer EXACTLY as the user wrote it (verbatim, unedited). The item goes back to whoever raised it. Then SendMessage the returned nudge; if nudge is null (the raiser is stopped), send nothing and tell the user the note.',
+        'Record the user\'s answer EXACTLY as the user wrote it (verbatim, unedited). The item goes back to whoever raised it. Then SendMessage the returned nudge; if nudge is null (the raiser is stopped, or the front desk raised the item itself and the item is closed at once), send nothing and tell the user the note.',
       inputSchema: { item_id: z.number().int().positive(), answer: z.string() },
     },
     (a) =>
@@ -393,7 +404,12 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
         if (before.watched_by === caller.id && before.addressed_to !== caller.id) {
           throw new Error(`Item #${before.id} is only watched by you: it is addressed to session #${before.addressed_to}, so you cannot answer it`);
         }
-        const item = answerItem(db, a.item_id, a.answer);
+        let item = answerItem(db, a.item_id, a.answer);
+        // The front desk asked this itself: it already has the answer and nobody else will act, so close it, no nudge to itself.
+        if (before.raised_by !== null && before.raised_by === before.addressed_to && getSession(db, before.raised_by)?.role === 'front-desk') {
+          item = closeItem(db, item.id);
+          return { item, nudge: null, nudge_skipped: 'own_question', note: 'Answer recorded; the front desk has it.' };
+        }
         const answer = answerReply(db, item);
         const duplicate = answer.nudge !== null && item.raised_by !== null && !firstNudge(ctx, item.raised_by, item.id);
         const watcher = watcherNudge(ctx, item);

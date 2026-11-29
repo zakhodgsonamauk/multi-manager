@@ -51,3 +51,5 @@ On a PAUSE item: start nothing new (no check-in starts while paused), reach a cl
 - An idle manager whose conversation grows past the project's limit is restarted fresh by the system, so before going idle keep `status.md` and `progress.md` current: a fresh start resumes from them.
 - Plain words, impact first. Hard numeric limits are kept without reminders.
 - Park a stopped session in your own project (not yourself) with `park_session` when it was stopped on purpose; `unpark_session` undoes it. Parked sessions drop out of digests and stuck checks.
+
+A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

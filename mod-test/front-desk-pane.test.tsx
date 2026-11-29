@@ -36,7 +36,7 @@ const BAND = {
   },
 } as const
 
-type Item = { id: number; kind: string; body: string; raised_by: string | null; raised_by_running?: boolean; created_at: string; project?: string }
+type Item = { id: number; kind: string; body: string; raised_by: string | null; raised_by_role?: string; raised_by_running?: boolean; created_at: string; project?: string }
 
 const SIGN_OFF: Item = {
   id: 12,
@@ -66,7 +66,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     checkIns: [] as string[],
     checkInMode: { value: 'ok' } as { value: 'ok' | 'hang' },
     /** What answer_item hands back: a nudge, or null with a note when the raiser is stopped. */
-    answerReply: null as null | { nudge: null | { to: string; message: string }; watcher_nudge?: { to: string; message: string }; note?: string },
+    answerReply: null as null | { nudge: null | { to: string; message: string }; watcher_nudge?: { to: string; message: string }; note?: string; nudge_skipped?: string },
+    /** The answered item leaves the open list at once (the front desk's own question: the roster closes it). */
+    closeOnAnswer: false,
     /** The context entries the engine's prompt.submit received, one list per prompt. */
     contexts: [] as (readonly string[] | undefined)[],
     /** What the engine's prompt.submit does: let the prompt in, drop it, or throw. */
@@ -204,6 +206,7 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
           ? [{ session_id: 2, name: 'mm-arch-shop', role: 'architect', process_count: 12, max_processes: 40, over_max: false, binaries: [] }]
           : []
       case 'answer_item':
+        if (roster.closeOnAnswer) roster.items = roster.items.filter(i => i.id !== args.item_id)
         return {
           item: { id: args.item_id, state: 'answered', answer: args.answer },
           ...(roster.answerReply ?? { nudge: { to: 'mm-arch-shop', message: `check roster item #${String(args.item_id)}` } }),
@@ -2086,4 +2089,29 @@ test('an unknown size mid-request cancels it with the cool-down too', async ($, 
   state.tokens = 500_000
   await due(clock, 60 * MIN)
   expect(asks()).toHaveLength(1)
+})
+
+test('a question the front desk raised itself shows in Needs you as "front desk", and answering it from the panel leaves the lane with no stopped message (task 053)', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, {})
+  const fake = fakeRoster({
+    items: [{ id: 30, kind: 'question', body: 'Deploy to production now?', raised_by: 'front-desk', raised_by_role: 'front-desk', created_at: '2026-10-21T10:00:00.000Z' }],
+  })
+  fake.install(on)
+  fake.roster.answerReply = { nudge: null, nudge_skipped: 'own_question', note: 'Answer recorded; the front desk has it.' }
+  fake.roster.closeOnAnswer = true
+  await startFrontDesk($, clock)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^Needs you/ }))?.text).toBe('Needs you (1)')
+  expect((await ui.find({ type: 'Text', text: /^#30/ }))?.text).toContain('#30 question from front desk')
+  await ui.input({ key: 'answer-30', text: 'Yes, deploy.' })
+  expect(fake.toolCalls('answer_item').map(c => c.args)).toEqual([{ item_id: 30, answer: 'Yes, deploy.' }])
+  expect(fake.roster.toasts).toEqual(['Answer recorded; the front desk has it.'])
+  expect(fake.roster.toasts.join(' ')).not.toMatch(/stopped|nobody was told/)
+  expect(fake.roster.sent).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /^Needs you/ })).toBeUndefined()
+  await ui.unmount()
+  await $.prompt.submit({ text: 'what is new?', wait: false, origin: { kind: 'composer' } })
+  expect(fake.roster.contexts.at(-1)?.[0]).toContain('answered item #30 (question, from front desk): "Yes, deploy."')
 })
