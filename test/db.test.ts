@@ -195,3 +195,23 @@ test('a roster with the summary columns still reads projects through code that d
     db.close();
   }
 });
+
+test('an old roster gains sessions.parked_at on open; a SELECT written without it still runs', (t) => {
+  const path = join(tempDir(t), 'roster.db');
+  const old = new DatabaseSync(path);
+  assert.ok(SCHEMA.includes('  parked_at TEXT,\n'));
+  old.exec(SCHEMA.replace('  parked_at TEXT,\n', ''));
+  old.exec("INSERT INTO sessions (role, state, created_at) VALUES ('architect', 'running', 'x')");
+  const columns = (db: DatabaseSync) => db.prepare('PRAGMA table_info(sessions)').all().map((row) => row.name);
+  assert.ok(!columns(old).includes('parked_at'));
+  old.close();
+  const db = openRoster(path);
+  try {
+    assert.ok(columns(db).includes('parked_at'));
+    assert.equal(firstValue(db.prepare('SELECT parked_at FROM sessions').get()), null);
+    // An older server's explicit column list keeps working with the extra column present.
+    assert.equal(db.prepare('SELECT id, role, state, last_checkin_at, created_at FROM sessions').all().length, 1);
+  } finally {
+    db.close();
+  }
+});

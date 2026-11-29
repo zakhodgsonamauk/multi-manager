@@ -34,12 +34,14 @@ const REFRESH_MESSAGE =
 
 type HealthRow = Pick<SessionHealth, 'session_id' | 'name' | 'role' | 'state' | 'status' | 'minutes_quiet' | 'nudges' | 'recommended_action' | 'reason'> & {
   doing_now?: { action: string; minutes_ago: number };
+  waiting_on_user?: true;
 };
 
 function row(h: SessionHealth): HealthRow {
   const { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason } = h;
+  const waiting = h.waiting_on_user === true ? { waiting_on_user: true as const } : {};
   // doing_now is additive: left out when nothing was recorded, so an older pane sees the old shape.
-  return { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason, ...(h.doing_now === null ? {} : { doing_now: h.doing_now }) };
+  return { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason, ...waiting, ...(h.doing_now === null ? {} : { doing_now: h.doing_now }) };
 }
 
 export interface HealthToolOptions {
@@ -80,7 +82,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
   /** Running children of a role plus the dead ones nobody has dealt with yet. */
   const scope = (filter: (s: Session) => boolean): Session[] => {
     const dead = unresolvedDeaths(db).filter(filter);
-    const running = many<Session>(db.prepare("SELECT * FROM sessions WHERE state = 'running' AND role IN ('architect', 'project-manager', 'developer') ORDER BY id").all());
+    const running = many<Session>(db.prepare("SELECT * FROM sessions WHERE state = 'running' AND parked_at IS NULL AND role IN ('architect', 'project-manager', 'developer') ORDER BY id").all());
     return [...running.filter(filter), ...dead].sort((a, b) => a.id - b.id);
   };
 

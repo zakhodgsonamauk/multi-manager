@@ -69,6 +69,8 @@ export interface HealthInput {
   unfinished: boolean;
   stallMinutes: number;
   nudge: NudgeRecord | null | undefined;
+  /** A manager has a sign-off or question it raised still open and unanswered (under 24 h old): waiting on the user, not stuck. */
+  waitingOnUser?: boolean;
   /** The session's project (or everything) is paused: report, but recommend nothing. */
   paused?: boolean;
   now: number;
@@ -93,6 +95,7 @@ export function assessHealth(input: HealthInput): HealthAssessment {
     return { state, minutes_quiet, nudges, recommended_action: action, reason };
   };
   if (!input.alive) return result('dead', 'its process is gone', escalate);
+  if (input.waitingOnUser === true && input.role !== 'developer') return result('ok', 'waiting on the user (open sign-off or question)', 'none');
   const quiet = quietMs >= input.stallMinutes * 60_000;
   const ladder = (): HealthAction => (nudges < MAX_NUDGES ? 'nudge' : escalate);
   if (input.status === 'busy') {
@@ -108,6 +111,8 @@ export function assessHealth(input: HealthInput): HealthAssessment {
 }
 
 export interface SessionHealth extends HealthAssessment {
+  /** True when a manager's own open sign-off or question is unanswered (additive field). */
+  waiting_on_user?: true;
   session_id: number;
   name: string;
   role: HealthRole;
@@ -126,6 +131,19 @@ function hasUnfinishedWork(db: DatabaseSync, session: Session): boolean {
   if (session.workstream_id === null) return false;
   return (
     one(db.prepare("SELECT 1 AS x FROM goals WHERE workstream_id = ? AND state IN ('planning', 'in-progress') LIMIT 1").get(session.workstream_id)) !==
+    undefined
+  );
+}
+
+/** Waiting-on-the-user window: an older open question counts as a quiet manager again. */
+export const WAITING_MAX_MS = 24 * 60 * 60_000;
+
+/** A manager's own signoff/question, still open (unanswered) and under 24 hours old. Developers never wait this way. */
+function isWaitingOnUser(db: DatabaseSync, session: Session, now: number): boolean {
+  if (session.role === 'developer') return false;
+  const since = iso(new Date(now - WAITING_MAX_MS));
+  return (
+    one(db.prepare("SELECT 1 AS x FROM items WHERE raised_by = ? AND kind IN ('signoff', 'question') AND state = 'open' AND created_at > ? LIMIT 1").get(session.id, since)) !==
     undefined
   );
 }
@@ -153,7 +171,8 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
   if (session.role === 'front-desk') throw new Error('The front desk has no health check');
   const alive = session.state === 'running';
   const action = safeReadAction(db, session.id);
-  const activity = readActivity(alive ? session.pid : null, rosterMs(session), readers, action?.atMs ?? null);
+  const activity = readActivity(alive ? session.pid : null, rosterMs(session), readers, action?.atMs ?? null, alive);
+  const waiting = alive && isWaitingOnUser(db, session, now);
   const assessment = assessHealth({
     role: session.role,
     alive,
@@ -163,6 +182,7 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
     stallMinutes: getStallMinutes(db, session.project_id),
     nudge: nudgeRecord(db, session.id),
     paused: isPaused(db, session.project_id),
+    ...(waiting ? { waitingOnUser: true } : {}),
     now,
   });
   return {
@@ -170,6 +190,7 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
     name: session.name ?? `session #${session.id}`,
     role: session.role,
     ...assessment,
+    ...(waiting ? { waiting_on_user: true as const } : {}),
     status: alive ? activity.status : 'unknown',
     last_activity_ms: activity.last_activity_ms,
     doing_now: action === undefined ? null : { action: action.action, minutes_ago: Math.max(0, Math.floor((now - action.atMs) / 60_000)) },
@@ -198,7 +219,7 @@ export function unresolvedDeaths(db: DatabaseSync): Session[] {
     db
       .prepare(
         `SELECT DISTINCT s.* FROM sessions s JOIN monitor_deaths d ON d.session_id = s.id JOIN items i ON i.id = d.item_id
-         WHERE s.state = 'stopped' AND s.role <> 'front-desk' AND i.state <> 'closed' ORDER BY s.id`,
+         WHERE s.state = 'stopped' AND s.role <> 'front-desk' AND s.parked_at IS NULL AND i.state <> 'closed' ORDER BY s.id`,
       )
       .all(),
   );
@@ -245,7 +266,7 @@ function addressee(db: DatabaseSync, session: Session, now: Date): number {
  */
 export function detectStuck(db: DatabaseSync, readers: ActivityReaders, now: Date = new Date()): StuckReport[] {
   ensure(db);
-  const sessions = many<Session>(db.prepare("SELECT * FROM sessions WHERE state = 'running' AND role IN ('architect', 'project-manager', 'developer') AND pid IS NOT NULL ORDER BY id").all());
+  const sessions = many<Session>(db.prepare("SELECT * FROM sessions WHERE state = 'running' AND parked_at IS NULL AND role IN ('architect', 'project-manager', 'developer') AND pid IS NOT NULL ORDER BY id").all());
   const reports: StuckReport[] = [];
   for (const session of sessions) {
     const health = sessionHealth(db, session, readers, now.getTime());

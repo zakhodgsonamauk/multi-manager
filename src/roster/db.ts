@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   complexity INTEGER,
   clarity INTEGER,
   folder TEXT,
+  parked_at TEXT,
   state TEXT NOT NULL CHECK (state IN ('running', 'stopped')),
   last_checkin_at TEXT,
   created_at TEXT NOT NULL
@@ -124,6 +125,7 @@ const ADDED_COLUMNS: { table: string; column: string; type: string }[] = [
   { table: 'sessions', column: 'wrapper_pid', type: 'INTEGER' },
   { table: 'sessions', column: 'claude_session_id', type: 'TEXT' },
   { table: 'sessions', column: 'model', type: 'TEXT' },
+  { table: 'sessions', column: 'parked_at', type: 'TEXT' },
   { table: 'sessions', column: 'complexity', type: 'INTEGER' },
   { table: 'sessions', column: 'clarity', type: 'INTEGER' },
   { table: 'projects', column: 'default_model', type: 'TEXT' },

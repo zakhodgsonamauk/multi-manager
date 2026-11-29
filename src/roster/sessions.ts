@@ -25,6 +25,8 @@ export interface Session {
   /** The architect's task score, 1..5: 1 vague .. 5 fully specified. Null until scored. */
   clarity: number | null;
   folder: string | null;
+  /** Set when the front desk or project manager parked the session on purpose; null otherwise. */
+  parked_at: string | null;
   state: SessionState;
   last_checkin_at: string | null;
   created_at: string;
@@ -108,8 +110,13 @@ export function setSessionScores(db: DatabaseSync, id: number, complexity: numbe
 
 /** Brings a stopped session row back to running for a relaunch under the same roster id (restart after a crash). */
 export function reviveSession(db: DatabaseSync, id: number, now: Date = new Date()): Session {
-  db.prepare("UPDATE sessions SET state = 'running', pid = NULL, wrapper_pid = NULL, last_checkin_at = ? WHERE id = ?").run(iso(now), id);
+  db.prepare("UPDATE sessions SET state = 'running', pid = NULL, wrapper_pid = NULL, parked_at = NULL, last_checkin_at = ? WHERE id = ?").run(iso(now), id);
   return requireSession(db, id);
+}
+
+/** Parks a session (or unparks it with null): it drops out of digests, health checks and restore_all. Closes nothing. */
+export function setParked(db: DatabaseSync, id: number, at: Date | null): void {
+  db.prepare('UPDATE sessions SET parked_at = ? WHERE id = ?').run(at === null ? null : iso(at), id);
 }
 
 /** The single front-desk record; created (stopped) if missing. More than one front desk is out of scope. */

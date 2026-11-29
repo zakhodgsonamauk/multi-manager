@@ -10,7 +10,7 @@ import { snapshotProcesses, type ProcessInfo } from '../monitor/processes.ts';
 import { one } from './db.ts';
 import { isPaused } from './pause.ts';
 import { requireProjectById, requireWorkstreamById } from './projects.ts';
-import { requireSession, runningArchitect, runningChildren, runningProjectManager, type Session } from './sessions.ts';
+import { requireSession, runningArchitect, runningChildren, runningProjectManager, setParked, type Session } from './sessions.ts';
 import { currentIdentity, type ToolContext } from './tools.ts';
 
 /**
@@ -239,4 +239,39 @@ export function registerRecoveryTools(server: McpServer, ctx: ToolContext, optio
         };
       }),
   );
+
+  /** Front desk: any session. Project manager: a session in its own project, not itself. Anyone else is refused. */
+  const parkCaller = (tool: string, target: Session): Session => {
+    const id = currentIdentity(ctx).sessionId;
+    if (id === null) throw new Error('This session is not registered with the roster');
+    const caller = requireSession(db, id);
+    if (caller.role === 'front-desk') return caller;
+    if (caller.role !== 'project-manager') throw new Error(`Only the front desk or a project manager can call ${tool}`);
+    if (target.id === caller.id) throw new Error('A project manager cannot park itself');
+    if (target.project_id === null || target.project_id !== caller.project_id) throw new Error(`Session #${target.id} is not in your project`);
+    return caller;
+  };
+  const parkTool = (name: 'park_session' | 'unpark_session', description: string, parked: boolean) =>
+    server.registerTool(name, { description, inputSchema: { session_id: z.number().int().positive() } }, (a) =>
+      guard(() => {
+        const target = requireSession(db, a.session_id);
+        if (target.role === 'front-desk') throw new Error('The front desk cannot be parked');
+        parkCaller(name, target);
+        setParked(db, target.id, parked ? now() : null);
+        return {
+          session_id: target.id,
+          name: target.name ?? `session #${target.id}`,
+          parked,
+          note: parked
+            ? 'Parked: left out of digests, team_health, stuck checks and restore_all until it is launched, restarted or unparked. Its items stay as they are.'
+            : 'Unparked: back in digests, team_health and restore_all.',
+        };
+      }),
+    );
+  parkTool(
+    'park_session',
+    'Front desk (any session) or project manager (a session in your own project, not yourself). Park a session you stopped on purpose: it drops out of every digest, team_health, stuck check and restore_all, so it stops raising false alarms. Closes nothing; its items stay. Launching or restarting it unparks it.',
+    true,
+  );
+  parkTool('unpark_session', 'Front desk or project manager (same reach as park_session). Bring a parked session back into digests, team_health and restore_all.', false);
 }
