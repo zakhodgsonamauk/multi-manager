@@ -10,6 +10,7 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: awaiting-signoff.
 
 ## In flight
+- 039 Doing-now line: dev session #878, tab `mm-multi-manager-improvements-dev-039-doing-now`, branch `worktree-mm-multi-manager-improvements-dev-039-doing-now`, round 1.
 
 ## Merged
 - 038 Needs-you lanes + Updates digest line: `3a5ba59` + type fix `886b2fe` (2026-11-29). The live pane shows In review only after the front desk's roster connection restarts.
@@ -21,7 +22,6 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - 043 (goal #140) Launched tabs answer messages under their own name: waits for sign-off. First.
 - 044 (goal #140) Outcome lines, real cost, two-failures pause: waits for sign-off.
 - 046 (goal #140) Fast outside reviewer with hard time limit: waits for sign-off.
-- 039 Live "doing now" line + sharper stuck detection: waits for 038.
 - 045 (goal #140) Per-model scorecard (tool, pane, digest line): waits for 044 and 039.
 
 ## Paused / parked
@@ -31,4 +31,4 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - none
 
 ## Next
-Review returns as they come. Goal #140 sign-off pending. Dispatch 039 after 038 merges.
+Review returns as they come. Goal #140 sign-off pending (#2410). After 039 merges: tell usage-efficiency #877 (its pane/stuck changes go next), then 045 after theirs.

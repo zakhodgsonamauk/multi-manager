@@ -1,6 +1,6 @@
 # 039 — Live "doing now" line for each session, and sharper stuck detection
 
-Goal #136. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/039-doing-now-line.return.md` on that branch.
+Goal #136. Branch: `worktree-mm-multi-manager-improvements-dev-039-doing-now` (dev session #878, Sonnet, complexity 4, clarity 5). Return report: `docs/multi-manager/improvements/tasks/039-doing-now-line.return.md` on that branch.
 Starts after task 038 is merged (both touch the pane and the roster replies).
 
 ## Goal
