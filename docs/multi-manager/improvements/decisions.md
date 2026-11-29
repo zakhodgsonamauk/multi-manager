@@ -78,3 +78,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision (send-back round 1): no throttle state and no waiting. Each hook call reads the session's `session_activity` row and writes only when the text changed or the stored time is 60+ s old. The database row is the only state. A path outside the session's folder shows only its file name.
 - Decision: `Stop` writes "idle" directly (that hook already has the database open). The monitor gets the action time as a 4th, optional argument of `readActivity`. `team_health` rows gain an additive `doing_now: { action, minutes_ago }` (left out when nothing is recorded); the pane builds "<action>, <age>" from it. The Working line shows the action instead of the state when there is one.
 - Who: the developer (task 039).
+
+## 2026-11-29 — Task 044: outcome lines and the two-failures rule
+
+- Decision: `record_outcome` is registered in `src/roster/tools-health.ts` (beside `restart_developer`), not `tools.ts`: another developer held the claim on `tools.ts` and the task allows a different tools file.
+- Decision: a mid-task model switch is counted under the model that ran longest (rebuilt from `model_ledger` between the session's start and the record time; a tie goes to the later model). Cost is still summed per call at each call's own model price.
+- Decision: `tokens_in` = fresh input + cache writes + cache reads (everything the model read); `tokens_out` = output. Prices are the table in `usage-efficiency/measure/extract.js` (the roster has none), with a dated comment in `quality.ts`.
+- Decision: a task is keyed by project name + 3-digit number. `restart_developer` takes the number from the developer's stored label (`NNN-...`) or the `tasks/NNN-` path in its stored task text; if neither, the label itself. Architects should launch developers with a label starting `NNN-`.
+- Decision: the second failure and every later one set `seek_guidance`. A `merged` line never does. `override_item` must be a `question` the caller raised that is answered or closed with an answer.

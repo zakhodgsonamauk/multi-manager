@@ -93,6 +93,20 @@ test('acceptance criteria run through the task template, return template and wor
   assert.match(read('briefings', 'developer.md'), /acceptance criteria .*definition of done/i);
 });
 
+test('review-return and tick call record_outcome and obey the two-failures rule', () => {
+  const read = (...p: string[]) => readFileSync(join(root, ...p), 'utf8').replace(/\r\n/g, '\n');
+  const review = read('commands', 'review-return.md');
+  assert.ok((review.match(/`record_outcome`/g) ?? []).length >= 2, 'merge and send-back both record');
+  assert.match(review, /outcome `merged`/);
+  assert.match(review, /outcome `sent_back`/);
+  assert.match(review, /`seek_guidance: true`/);
+  assert.match(review, /`override_item`/);
+  assert.match(review, /older roster server/);
+  assert.doesNotMatch(review, /After round 3/);
+  assert.match(review, /Two failures/);
+  assert.match(read('commands', 'tick.md'), /already failed twice/);
+});
+
 test('commands/tick.md is the role-aware check-in tick', () => {
   const path = join(root, 'commands', 'tick.md');
   assert.ok(existsSync(path), 'missing commands/tick.md');

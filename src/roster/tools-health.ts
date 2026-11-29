@@ -9,7 +9,8 @@ import { RESTART_LINE, closeHealthItems, recordNudge, sessionHealth, unresolvedD
 import { assertNotPaused, isPaused } from './pause.ts';
 import { getSessionTask, saveSessionTask } from './session-tasks.ts';
 import { many, one } from './db.ts';
-import { itemCategory, type ItemKind } from './items.ts';
+import { getItem, itemCategory, type ItemKind } from './items.ts';
+import { GUIDANCE_INSTRUCTION, OUTCOMES, countFailures, ensureQualityTable, readTranscriptCost, recordOutcome, taskKeyFor, type OutcomeResult, type TranscriptCost } from './quality.ts';
 import { requireSession, type Session } from './sessions.ts';
 import { currentIdentity, type ToolContext } from './tools.ts';
 
@@ -44,6 +45,8 @@ function row(h: SessionHealth): HealthRow {
 export interface HealthToolOptions {
   readers?: ActivityReaders;
   now?: () => number;
+  /** Reads a developer's transcript cost; tests pass a fake. Default: sums the real file. */
+  readCost?: (path: string) => TranscriptCost | null;
 }
 
 /** team_health, record_nudge and restart_developer: the stuck-session ladder (nudge, nudge, restart or report). */
@@ -51,6 +54,28 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
   const { db } = ctx;
   const readers = options.readers ?? realActivityReaders();
   const now = options.now ?? (() => Date.now());
+  const readCost = options.readCost ?? readTranscriptCost;
+
+  const projectName = (s: Session): string => {
+    const row = one<{ name: string }>(db.prepare('SELECT name FROM projects WHERE id = ?').get(s.project_id ?? -1));
+    if (row === undefined) throw new Error(`Session #${s.id} has no project`);
+    return row.name;
+  };
+
+  /** One quality line for a developer session, with cost read from its own transcript. */
+  const outcomeLine = (caller: Session, target: Session, task: string, outcome: (typeof OUTCOMES)[number], extra: { round?: number | null; testsPassed?: number | null; testsFailed?: number | null; note?: string | null } = {}): OutcomeResult => {
+    ensureQualityTable(db);
+    const path = target.claude_session_id === null ? null : readers.findTranscript(target.claude_session_id);
+    const cost = path === null ? null : readCost(path);
+    const goal = one<{ id: number }>(
+      db.prepare("SELECT id FROM goals WHERE workstream_id = ? AND state IN ('planning', 'awaiting-signoff', 'in-progress') ORDER BY id DESC LIMIT 1").get(target.workstream_id ?? -1),
+    );
+    return recordOutcome(
+      db,
+      { project: projectName(target), task, outcome, ...extra, reviewedBy: caller.id, goalId: goal?.id ?? null, session: target, cost },
+      new Date(now()),
+    );
+  };
 
   /** Running children of a role plus the dead ones nobody has dealt with yet. */
   const scope = (filter: (s: Session) => boolean): Session[] => {
@@ -295,13 +320,38 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
   );
 
   server.registerTool(
+    'record_outcome',
+    {
+      description:
+        'Architect only: record how a developer task turned out (one quality line). Give the task number, the developer session id, outcome (merged, sent_back, abandoned, restarted), the round, and optionally test counts and a note. Model, difficulty scores, tokens and cost are filled in from that developer session (cost from its transcript; left empty, and said so, if the transcript is missing). The reply has seek_guidance: true with an instruction when this is the second failure of a task (sent_back, restarted or abandoned): then stop work on the task and raise a question to the front desk.',
+      inputSchema: {
+        task: z.union([z.string().min(1), z.number().int().positive()]).describe('Task number, for example 44 or "044"'),
+        session_id: z.number().int().positive().describe('The developer session this outcome is for'),
+        outcome: z.enum(OUTCOMES),
+        round: z.number().int().min(0).optional(),
+        tests_passed: z.number().int().min(0).optional(),
+        tests_failed: z.number().int().min(0).optional(),
+        note: z.string().optional(),
+      },
+    },
+    (a) =>
+      guard(() => {
+        const caller = me(ctx);
+        if (caller.role !== 'architect') throw new Error('Only an architect can record task outcomes');
+        const target = requireSession(db, a.session_id);
+        if (target.role !== 'developer' || target.parent_id !== caller.id) throw new Error(`Session #${a.session_id} is not one of your developers`);
+        return outcomeLine(caller, target, String(a.task), a.outcome, { round: a.round, testsPassed: a.tests_passed, testsFailed: a.tests_failed, note: a.note });
+      }),
+  );
+
+  server.registerTool(
     'restart_developer',
     {
       description:
-        'Architect only, for your own developer after two nudges (or when it died): stops it and relaunches it with its original task in the same worktree, told to check its branch for earlier work. Refused while paused. Returns the new session.',
-      inputSchema: { session_id: z.number().int().positive() },
+        'Architect only, for your own developer after two nudges (or when it died): stops it and relaunches it with its original task in the same worktree, told to check its branch for earlier work. Refused while paused. Records a restarted quality line. Refused, with an instruction, when the task already failed twice (sent back, restarted or abandoned) unless override_item is the id of a question you raised that the user has answered. Returns the new session.',
+      inputSchema: { session_id: z.number().int().positive(), override_item: z.number().int().positive().optional().describe('Id of an answered question you raised after two failures') },
     },
-    ({ session_id }) =>
+    ({ session_id, override_item }) =>
       guard(async () => {
         const caller = me(ctx);
         const target = requireSession(db, session_id);
@@ -310,6 +360,13 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         assertNotPaused(db, target.project_id);
         const stored = getSessionTask(db, session_id);
         if (stored === undefined) throw new Error(`No stored task for session #${session_id}. Launch a new developer with launch_developer instead.`);
+        const taskKey = taskKeyFor(stored.label, stored.task);
+        const project = projectName(target);
+        if (countFailures(db, project, taskKey) >= 2) {
+          const item = override_item === undefined ? undefined : getItem(db, override_item);
+          const ok = item !== undefined && item.kind === 'question' && item.raised_by === caller.id && item.answer !== null && item.state !== 'open';
+          if (!ok) throw new Error(`Restart refused: task ${taskKey} already failed twice. seek_guidance: true. ${GUIDANCE_INSTRUCTION}`);
+        }
         const stopped = await stopSession(ctx.launch, session_id);
         closeHealthItems(db, session_id);
         // Same model and scores as before: a restart is not a reason to change tier.
@@ -323,7 +380,13 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         });
         // Keep the original task, so a second restart does not repeat the restart line.
         saveSessionTask(db, result.session.id, stored.label, stored.task);
-        return { session: result.session, replaced_session_id: session_id, warnings: [...stopped.warnings, ...result.warnings] };
+        const line = outcomeLine(caller, target, taskKey, 'restarted');
+        return {
+          session: result.session,
+          replaced_session_id: session_id,
+          warnings: [...stopped.warnings, ...result.warnings],
+          ...(line.seek_guidance ? { seek_guidance: true, instruction: line.instruction } : {}),
+        };
       }),
   );
 }

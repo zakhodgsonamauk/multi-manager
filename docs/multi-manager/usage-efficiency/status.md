@@ -18,7 +18,8 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- (none)
+- 049 Quiet check-ins, no message nudges to the front desk: dev #884, tab mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, branch worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, round 1.
+- 050 Fewer false alarms (parked, helper agents, waiting on user): dev #885, tab mm-multi-manager-usage-efficiency-dev-050-false-alarms, branch worktree-mm-multi-manager-usage-efficiency-dev-050-false-alarms, round 1.
 
 ## Merged
 - 048 Stop waking managers with short background sleeps: guard (PreToolUse hook) + waiting bullet in all four briefings (2026-11-29, 1 round). Live check of one background sleep still to do.
@@ -30,8 +31,6 @@ Findings: `findings.md` in this folder.
 - 030 Use only the C:\dev copy: `ff8a5c4` (2026-11-24). Two desktop shortcuts now point at C:\dev; a one-line warning appears when anything runs from another copy. Running sessions keep their copy until next start. A throwaway test cluster roster sits in the Dropbox copy's scratch-ignored folder (not moved).
 
 ## Queued (in order, goal #141; task files in docs/multi-manager/tasks/)
-- 049 Check-ins stay out of the chat; no message nudges to the front desk. After #870's 039.
-- 050 Fewer false alarms: "parked" state, helper agents and waiting-on-user count as activity. After #870's 039.
 - 051 Fresh start for a big, idle front desk. After 049.
 
 ## Paused / parked
@@ -43,5 +42,5 @@ Findings: `findings.md` in this folder.
 
 ## Next
 1. Live-check the 048 guard in a real session once tabs reload the plugin.
-2. Wait for #870's message that 039 merged, then 049 and 050; 051 after 049.
+2. Review 049 and 050; dispatch 051 after 049 merges; tell #870 when 049 merges (its 045 waits on it).
 3. After merge: write the first standing-rules short form for Nuclear Option and show it to the user; park sessions #863-866.

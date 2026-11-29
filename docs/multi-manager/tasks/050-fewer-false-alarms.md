@@ -1,6 +1,6 @@
 # 050 — Fewer false alarms: a "parked" state, and waiting is not stuck
 
-Goal #141. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/050-fewer-false-alarms.return.md` on that branch.
+Goal #141. Branch: `worktree-mm-multi-manager-usage-efficiency-dev-050-false-alarms`. Return report: `docs/multi-manager/tasks/050-fewer-false-alarms.return.md` on that branch.
 Task 039 (improvements workstream) is merged (be73b51); it also edits `src/monitor/activity.ts` and `src/monitor/health.ts`.
 
 ## Goal

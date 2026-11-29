@@ -1,6 +1,6 @@
 # 049 — Check-ins stay out of the chat; no message nudges to the front desk
 
-Goal #141. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/049-quiet-checkins.return.md` on that branch.
+Goal #141. Branch: `worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins`. Return report: `docs/multi-manager/tasks/049-quiet-checkins.return.md` on that branch.
 Task 039 (improvements workstream) is merged (be73b51; it added `doing_now` on `team_health` rows and an async PreToolUse activity hook): both edit `hooks/register.tsx` and `hooks/roster-view.ts`. Build on 038's
 `raise_item` reply change for info items (merged 2026-11-29: info items return `nudge: null` with
 `nudge_skipped: 'collected_in_digest'`; reuse that shape, e.g. a new reason for items addressed to the front desk).

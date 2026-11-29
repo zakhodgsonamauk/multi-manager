@@ -13,7 +13,8 @@ import { detectDeaths, runTick, type MonitorDeps } from '../src/monitor/monitor.
 import type { ProcessInfo } from '../src/monitor/processes.ts';
 import { writeAction } from '../src/roster/activity-log.ts';
 import { createGoal, updateGoal } from '../src/roster/goals.ts';
-import { listItems, raiseItem } from '../src/roster/items.ts';
+import { answerItem, listItems, raiseItem } from '../src/roster/items.ts';
+import { listQualityEvents } from '../src/roster/quality.ts';
 import { DEFAULT_STALL_MINUTES, getStallMinutes, setLimits } from '../src/roster/limits.ts';
 import { endPause, startPause } from '../src/roster/pause.ts';
 import { addProject, addWorkstream } from '../src/roster/projects.ts';
@@ -144,7 +145,7 @@ async function setup(t: TestContext) {
   const ctx: ToolContext = { db, identity: { sessionId: arch.id, role: 'architect' }, pluginRoot: 'I:\\mm', launch };
   const tools = new Map<string, Handler>();
   const server = { registerTool: (name: string, _config: unknown, handler: Handler) => tools.set(name, handler) } as unknown as McpServer;
-  registerHealthTools(server, ctx, { readers, now: () => now });
+  registerHealthTools(server, ctx, { readers, now: () => now, readCost: () => ({ tokens_in: 1000, tokens_out: 50, cost_usd: 0.5, calls: 2 }) });
   const as = (sessionId: number) => {
     ctx.identity = { sessionId, role: requireSession(db, sessionId).role };
   };
@@ -382,4 +383,28 @@ test('without any recorded action the stuck body is the old text (an older roste
   detectStuck(db, readers, new Date(start));
   const items = listItems(db, { addressedTo: arch.id });
   assert.doesNotMatch(items[0].body, /last seen/);
+});
+
+test('restart_developer writes a restarted line; a task with two failures refuses to restart without an answered question', async (t) => {
+  const { db, desk, arch, dev, fake, call } = await setup(t);
+  const first = await call('restart_developer', { session_id: dev.id });
+  assert.equal(first.seek_guidance, undefined);
+  assert.deepEqual(listQualityEvents(db, 'alpha', 'login').map((e) => [e.session_id, e.outcome, e.reviewed_by]), [[dev.id, 'restarted', arch.id]]);
+
+  // Second failure: a send-back of the new developer.
+  const second = await call('record_outcome', { task: 'login', session_id: first.session.id, outcome: 'sent_back', round: 1 });
+  assert.equal(second.seek_guidance, true);
+  const runsBefore = fake.runs.length;
+  await assert.rejects(call('restart_developer', { session_id: first.session.id }), /seek_guidance: true/);
+  assert.equal(fake.runs.length, runsBefore, 'nothing stopped or launched');
+  assert.equal(requireSession(db, first.session.id).state, 'running');
+
+  // An open question is not an answer; an answered one is.
+  const q = raiseItem(db, { kind: 'question', body: 'failed twice', raisedBy: arch.id, addressedTo: desk.id });
+  await assert.rejects(call('restart_developer', { session_id: first.session.id, override_item: q.id }), /seek_guidance/);
+  answerItem(db, q.id, 'try once more');
+  const third = await call('restart_developer', { session_id: first.session.id, override_item: q.id });
+  assert.notEqual(third.session.id, first.session.id);
+  assert.equal(third.seek_guidance, true, 'still told to stop after this one');
+  assert.equal(listQualityEvents(db, 'alpha', 'login').filter((e) => e.outcome === 'restarted').length, 2);
 });

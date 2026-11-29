@@ -18,7 +18,7 @@ The panel checks your developers and items in code and starts this turn only whe
 - new_items: handle each as your briefing says.
 - For each developer in act_on, by its `action`:
   - `nudge`: `SendMessage` the developer "Are you stuck? Report via the roster, or carry on." Then `record_nudge` with its `session_id`.
-  - `restart`: `restart_developer` with its `session_id`. Log it in `progress.md`.
+  - `restart`: `restart_developer` with its `session_id`. Log it in `progress.md`. If it is refused because the task already failed twice, do not retry: follow the refusal's instruction (raise one `question` to the front desk) and leave the developer as it is.
   - `report`: `raise_item` kind `blocked` to the front desk with the session name, state and `reason` verbatim. Then `SendMessage` the front desk "check roster item #N".
 
 ## Project manager
