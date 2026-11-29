@@ -22,19 +22,25 @@ How:
   SendMessage → "messaging <name>", roster tools → "updating the roster". `Stop` → "idle". Max 80 characters. Never include
   command arguments, file contents, secrets or prompts.
 - The Working lane from task 038 shows `<session> — <action> (<age>)`. Task 038 (merged) left a `doingNow: null` slot on each Working line (`hooks/roster-view.ts`, `workLine`) and feeds developers through `team_health`'s new `developer_sessions`; add the action and its time to those rows (additive).
+- Numbers (decided by the architect): throttle window 5 seconds per session; a change inside the window is deferred and written at the
+  window's end (trailing write), never dropped, so the stored time is at most 5 seconds stale. Normal-path cost budget: at most 20 ms
+  added to a tool call (in-process), or zero blocking (async hook). Stall threshold: the existing per-project `stall_minutes`
+  (default 20, `src/roster/limits.ts:16`); no new threshold. Age format in the pane: "just now" under 1 minute, then "N min ago",
+  then "N h ago". "Running tests" = a shell command containing `node --test`, `npm test`, `npm run test`, `npx vitest`, `jest`,
+  `pytest` or `dotnet test`. `AskUserQuestion` → "waiting for an answer".
 - Stuck: `readActivity` (`src/monitor/activity.ts:92`) adds `session_activity.at` to its activity times. The `blocked` item the
   monitor raises for a stuck session (`detectStuck`, `src/monitor/health.ts`) adds "last seen: <action>, <N> min ago".
 
 ## Acceptance criteria
-1. Given a session with `MM_SESSION_ID`, when it runs an Edit on `src/a.ts`, then within a few seconds `session_activity` holds "editing src/a.ts" with the current time.
-2. Given a session without `MM_SESSION_ID` (any ordinary Claude Code session), when it runs tools, then nothing is written and no SQLite module is loaded.
-3. Given 20 tool calls with the same action text inside the throttle window, when recording, then at most one write happens.
+1. Given a session with `MM_SESSION_ID`, when it runs an Edit on `src/a.ts`, then within 5 seconds `session_activity` holds "editing src/a.ts" with the current time.
+2. Given a session without `MM_SESSION_ID` (any ordinary Claude Code session), when it runs tools, then nothing is written and the SQLite module is never imported (test: the writer's import function is a stub that fails the test if called).
+3. Given 20 tool calls inside one 5-second window (same or changing text), when recording, then at most two writes happen (first and trailing), and the last action text is what is stored.
 4. Given the roster database is locked or missing, when recording fails, then the tool call is unaffected (no error shown, no delay over 100 ms on the hook path).
 5. Given a Bash command `node --test test/x.test.ts`, when recorded, then the text is "running tests" and contains no arguments.
-6. Given an old roster server or an old pane, when the new table exists, then both keep working (additive only).
+6. Given an old roster server or an old pane, when the new table exists, then both keep working (additive only): tested by opening a database that has the table with the existing roster code paths, and by the pane test with a team_health reply that lacks the new fields.
 7. Given a busy session whose last recorded action is older than the stall threshold, when the monitor assesses it, then it counts as quiet; given a recent recorded action, then it is not quiet even if the transcript file is old.
 8. Given a stuck report, when raised, then its body contains "last seen: <action>, <N> min ago".
-9. Given the pane's Working lane, when sessions have actions, then each line shows the action and its age; with no action yet it shows the state only.
+9. Given the pane's Working lane, when sessions have actions, then each line reads `<session> (<role>) — <action>, <age>` with the age format above; with no action yet it reads as today (`<session> (<role>) — <state>`).
 
 ## Tests first
 - `test/session-activity.test.ts` (new): action-text builder for each tool kind (criterion 5, no arguments/secrets), UPSERT and throttle (1, 3), no-op without `MM_SESSION_ID` (2), failure swallowed (4), table created lazily alongside an older schema (6).
@@ -49,7 +55,7 @@ How:
 
 ## Out of scope
 - An activity history/timeline (suggestion #10, not approved). Only the latest action per session is kept.
-- Changing the nudge/restart ladder, thresholds or the 2-nudge rule.
+- Changing the nudge/restart ladder, thresholds or the 2-nudge rule. (A recorded action is one more activity time feeding the existing quiet timer; the ladder's rules stay as they are.)
 - Any non-additive schema change.
 
 ## Live caution
