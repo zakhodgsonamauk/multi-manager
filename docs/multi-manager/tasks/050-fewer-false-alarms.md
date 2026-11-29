@@ -30,7 +30,9 @@ How:
   restarting a session clears `parked_at`.
 - Filter parked sessions in `scope()`, `unresolvedDeaths`, `restorable_sessions` / `restore_all` (`src/roster/tools-recovery.ts:77`).
   Parking a session closes nothing; its items stay as they are.
-- `readActivity` (`src/monitor/activity.ts:92`): add the helper-agent change time through a new reader in `ActivityReaders`.
+- `readActivity` (`src/monitor/activity.ts`): add the helper-agent change time through a new reader in `ActivityReaders`. Task 039
+  (merged, be73b51) already added an optional 4th argument (the last recorded action time from the `session_activity` side table,
+  `src/roster/activity-log.ts`) and "last seen" in stuck bodies: keep both working.
 - `sessionHealth` / `assessHealth` (`src/monitor/health.ts:79-100, 145-167`): an open, unanswered signoff/question raised by the
   session means "waiting on the user". Mirror `pendingItemCount` (`src/monitor/lifecycle.ts:101`).
 
