@@ -195,6 +195,10 @@ declare module 'claude-code' {
       isRecentOpen: boolean;
       /** True while the Updates digest line is opened to show its notes. */
       isDigestOpen: boolean;
+      /** True while the Models (scorecard) section is opened to show its table. */
+      isModelsOpen: boolean;
+      /** The difficulty band the Models table shows: 'low', 'middle' or 'high'. */
+      modelsBand: string;
       /** The last scheduled check-in the pane swallowed (nothing to act on), shown in the band; null once a check-in was let through. */
       lastCheck: { at: number; word: 'all quiet' | 'nothing new' | 'paused' } | null;
       /** The last check-in let through to the model: its digest fingerprint and time (ms). Empty fingerprint after a quiet check (the time stays); null when none yet. */
