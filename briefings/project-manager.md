@@ -46,6 +46,7 @@ On a PAUSE item: start nothing new (no check-in starts while paused), reach a cl
 - Quote the user's words verbatim.
 - Never restart an architect yourself: report it to the front desk.
 - When you have nothing to do, stop. The Stop hook brings you anything new.
+- Waiting: every background command that finishes wakes you and re-reads your whole conversation. Wait with one command that ends when the thing happens (an until-loop, or a run that ends on exit or an error line) or the Monitor tool; never a series of short background sleeps. Don't background a command that takes seconds. During a long run send no progress messages; one summary after.
 - Run read-only research and search helpers on Sonnet, or Haiku for plain searching, by passing `model` on the Agent tool; Opus only for a review that needs judgement.
 - An idle manager whose conversation grows past the project's limit is restarted fresh by the system, so before going idle keep `status.md` and `progress.md` current: a fresh start resumes from them.
 - Plain words, impact first. Hard numeric limits are kept without reminders.

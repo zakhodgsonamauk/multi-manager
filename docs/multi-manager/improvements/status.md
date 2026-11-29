@@ -11,11 +11,11 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 
 ## In flight
 - 039 Doing-now line: dev session #878, branch `worktree-mm-multi-manager-improvements-dev-039-doing-now`, round 2 (send-back: no sleeping hook process, no temp-file throttle).
-- 043 Messaging-name fix: dev session #879, branch `worktree-mm-multi-manager-improvements-dev-043-msg-name`, round 1.
 - 044 Outcome lines + two-failures pause: dev session #882, branch `worktree-mm-multi-manager-improvements-dev-044-outcomes`, round 1.
 - 046 Fast outside reviewer: dev session #883, branch `worktree-mm-multi-manager-improvements-dev-046-outside-review`, round 1.
 
 ## Merged
+- 043 Launched tabs answer messages under their own name: `4b5a01f` (2026-11-29). Live check still owed: ListAgents on the first launch made by a roster connection started after this merge (running connections still hold the old code).
 - 038 Needs-you lanes + Updates digest line: `3a5ba59` + type fix `886b2fe` (2026-11-29). The live pane shows In review only after the front desk's roster connection restarts.
 - 041 Developer setup step: `7070936` (2026-11-29), after send-back round 1.
 - 042 Cleanup of merged temporary copies: `f3f6e04` (2026-11-29).

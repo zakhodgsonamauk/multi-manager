@@ -7,6 +7,14 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/sleep-guard-hook.ts"], "timeout": 5 }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

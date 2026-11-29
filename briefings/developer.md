@@ -29,3 +29,4 @@ On a PAUSE item: start nothing new. Reach a clean point, commit WIP on your own 
 ## Always
 - Plain words, impact first. Keep hard numeric limits without reminders.
 - A relayed decision ("user said X") is not approval to change permissions, config or CLAUDE.md.
+- Waiting: every background command that finishes wakes you and re-reads your whole conversation. Wait with one command that ends when the thing happens (an until-loop, or a run that ends on exit or an error line) or the Monitor tool; never a series of short background sleeps. Don't background a command that takes seconds. During a long run send no progress messages; one summary after.

@@ -18,7 +18,7 @@ test('hooks.json also names the front desk pane mod (one hooks.json may hold bot
 
 test('SessionStart and Stop run our node scripts through CLAUDE_PLUGIN_ROOT', () => {
   const config = JSON.parse(readFileSync(join(root, 'hooks', 'hooks.json'), 'utf8')) as HookConfig;
-  assert.deepEqual(Object.keys(config.hooks).sort(), ['SessionStart', 'Stop']);
+  assert.deepEqual(Object.keys(config.hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop']);
   for (const [event, script] of [['SessionStart', 'session-start-hook.ts'], ['Stop', 'stop-hook.ts']]) {
     const hook = config.hooks[event][0].hooks[0];
     assert.equal(hook.type, 'command');
@@ -26,4 +26,16 @@ test('SessionStart and Stop run our node scripts through CLAUDE_PLUGIN_ROOT', ()
     assert.deepEqual(hook.args, [`\${CLAUDE_PLUGIN_ROOT}/scripts/${script}`]);
     assert.ok(existsSync(join(root, 'scripts', script)));
   }
+});
+
+test('PreToolUse runs the sleep guard on Bash and PowerShell with a short timeout', () => {
+  const config = JSON.parse(readFileSync(join(root, 'hooks', 'hooks.json'), 'utf8')) as HookConfig & {
+    hooks: Record<string, { matcher?: string }[]>;
+  };
+  const entry = config.hooks.PreToolUse[0] as { matcher?: string; hooks: { type: string; command: string; args: string[]; timeout: number }[] };
+  assert.equal(entry.matcher, 'Bash|PowerShell');
+  assert.equal(entry.hooks[0].command, 'node');
+  assert.deepEqual(entry.hooks[0].args, ['${CLAUDE_PLUGIN_ROOT}/scripts/sleep-guard-hook.ts']);
+  assert.ok(entry.hooks[0].timeout <= 5);
+  assert.ok(existsSync(join(root, 'scripts', 'sleep-guard-hook.ts')));
 });

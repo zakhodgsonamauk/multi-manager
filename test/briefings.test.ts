@@ -119,7 +119,8 @@ for (const [role, patterns] of Object.entries(required)) {
     // 7500, up from 7000: who-gets-what under a project manager (goal 89).
     // 7000, up from 6000: the task-scoring rubric and the Fable rule (model routing, 2026-10-23).
     // 8000, up from 7500: cheaper-helper model line and the fresh-restart line (task 028).
-    assert.ok(text.length < 8000, `${role}.md is ${text.length} characters`);
+    // 8500, up from 8000: the waiting bullet (task 048).
+    assert.ok(text.length < 8500, `${role}.md is ${text.length} characters`);
   });
 }
 
@@ -221,4 +222,12 @@ test('the developer briefing says to report only through done and blocked', () =
 
 test('architect, project manager and developer briefings mention find_skill', () => {
   for (const role of ['architect', 'project-manager', 'developer']) assert.match(read(role), /find_skill/, role);
+});
+
+test('every role briefing carries the exact waiting bullet', () => {
+  const bullet =
+    "- Waiting: every background command that finishes wakes you and re-reads your whole conversation. Wait with one command that ends when the thing happens (an until-loop, or a run that ends on exit or an error line) or the Monitor tool; never a series of short background sleeps. Don't background a command that takes seconds. During a long run send no progress messages; one summary after.";
+  for (const role of ['architect', 'developer', 'project-manager', 'front-desk']) {
+    assert.ok(read(role).split('\n').includes(bullet), role);
+  }
 });
