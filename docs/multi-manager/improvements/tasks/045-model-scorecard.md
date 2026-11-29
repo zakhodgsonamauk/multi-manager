@@ -1,6 +1,6 @@
 # 045 — Per-model scorecard: roster tool, pane view, digest line
 
-Goal #140. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/045-model-scorecard.return.md` on that branch.
+Goal #140. Branch: `worktree-mm-multi-manager-improvements-dev-045-scorecard` (dev session #886, Sonnet, complexity 4, clarity 5). Return report: `docs/multi-manager/improvements/tasks/045-model-scorecard.return.md` on that branch.
 Starts after tasks 044 (outcome lines) and 039 (doing-now line, the last pane change of goal #136) are merged.
 
 ## Goal

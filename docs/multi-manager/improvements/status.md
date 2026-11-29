@@ -10,6 +10,7 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: in-progress (signed off 2026-11-29, item #2410, "approve").
 
 ## In flight
+- 045 Model scorecard + 044 follow-ups: dev session #886, branch `worktree-mm-multi-manager-improvements-dev-045-scorecard`, round 1. Usage-efficiency's 051 waits for its merge (register.tsx, tools-health.ts).
 
 ## Merged
 - 046 Fast outside reviewer (3-minute limit, every task) + plan in larger pieces: `06df191` (2026-11-29). Needs the local Ollama program running; it is set to start with Windows but was not running on 2026-11-29.
@@ -22,7 +23,6 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 045 (goal #140) Per-model scorecard (tool, pane, digest line) + 044 follow-ups (no double counting, single-use override): waits for usage-efficiency's pane change (b).
 
 ## Paused / parked
 - none
