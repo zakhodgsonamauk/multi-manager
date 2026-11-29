@@ -116,3 +116,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: a goal line too narrow for its spend is cut as one piece (the spend goes first) so it still fits next to Close.
 - Decision: when developer detail is missing together with other parts, the new one-line note is its own line beside "Some roster details did not load: …" (which then lists only the other parts).
 - Decision: an archived project with a running project manager is neither shown nor listed under hidden (nothing is hidden-and-idle about it).
+
+## 2026-11-29 — Task 053: every user question in the side panel (goal #145)
+
+- Context: #2434 put a user decision inside an info item, and the front desk asked it in chat only; the panel showed nothing waiting. User: "that query does not show in the side panel, it should!"
+- Decision: one task (053). Task 052 is already merged, so there is no ordering conflict.
+- Decision: the front desk raises its own `question` items (they already route to itself and show in "Needs you"). Answering its own question never nudges itself and closes the item at once; the pane's existing note carries a panel answer into its next turn.
+- Decision: one shared sentence in every briefing and command that mentions info items: "A decision for the user is always a question or signoff item, never inside an info item or a chat message alone."
+- Decision: the roster warns, never blocks, when an info item looks like it asks the user to decide (a pure word-list helper). Blocking was rejected: a false match would stop a real report.

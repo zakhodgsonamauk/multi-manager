@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 09:57
+Updated: 2026-11-29 10:05
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -10,6 +10,8 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: done 2026-11-29 (signed off item #2410, "approve").
 
 Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: done 2026-11-29. Plan signed off 2026-11-29, item #2430 ("approve on the side pane changes").
+
+Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: awaiting sign-off.
 
 ## In flight
 - none
@@ -27,6 +29,7 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
+- 053 Every user question in the side panel: `improvements/tasks/053-user-questions-in-panel.md`. Waits for the plan sign-off.
 
 ## Paused / parked
 - none
