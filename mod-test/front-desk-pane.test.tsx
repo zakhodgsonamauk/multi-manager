@@ -1517,7 +1517,7 @@ test('a check-in command that never resolves is taken as lost after 2 hours; a s
 })
 
 /** The pane's drawn Text and Button lines, top to bottom, as the person would read them. */
-const drawnLines = async (ui: Awaited<ReturnType<Engine['ui']['mount']>>): Promise<string[]> => {
+const drawnLines = async (ui: { findAll: (query: object) => Promise<unknown> }): Promise<string[]> => {
   const nodes = (await ui.findAll({})) as { type: string; text?: string; props: { label?: string } }[]
   return nodes.filter(n => n.type === 'Text' || n.type === 'Button').map(n => (n.type === 'Button' ? `[${n.props.label ?? ''}]` : (n.text ?? '')))
 }
@@ -1530,7 +1530,6 @@ test('the pane draws the four lanes in order, with the Updates digest line last 
   await startFrontDesk($, clock)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const lines = await drawnLines(ui)
-  console.log(`PANE RENDER\n${lines.map(l => `  | ${l}`).join('\n')}`)
   const at = (re: RegExp) => lines.findIndex(l => re.test(l))
   const order = [/^Needs you \(2\)/, /^Ready to merge \(2\)/, /^In review \(1\)/, /^Working \(2\)/, /^\[▸ Updates \(1\): shop 1\]/].map(at)
   expect(order.every(i => i >= 0)).toBe(true)
