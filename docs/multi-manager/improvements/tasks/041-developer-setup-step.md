@@ -53,3 +53,10 @@ setup step fully inside a try/catch so a bug here can never stop a developer fro
 ## Evidence required
 - Test summary lines.
 - A log file from one real run in a temp repo (fresh copy, a stub script that prints the three variables), pasted in the return report.
+
+## Send-back round 1 (2026-11-29)
+1. `src/launch/dev-setup.ts:185`: the shell is hard-coded to `pwsh`. Fall back to `powershell.exe` (always present on Windows) when `pwsh` cannot be spawned. Test the fallback with a stubbed spawn.
+2. `src/launch/dev-setup.ts:84-112`: two launches at the same time can pick the same port, because a port is only "held" once it is in a session's settings file. Keep an in-process set of ports reserved by recent picks (released when the session's settings record it, or after a few minutes) and skip those. Test: two picks in a row with no settings file written return different ports.
+3. `src/launch/dev-copy.ts:105` (`port ?? 0`): with no free port, leave `MM_DEV_PORT` unset and leave the port line out of the start prompt, instead of passing 0. Test the `port: null` path.
+4. The install test asserts conditionally (`if (existsSync(marker))`), so it can pass while proving nothing. Make it deterministic: fake folder tree and a stubbed install runner, unconditional asserts.
+Update the return report (new test lines) and raise done again.
