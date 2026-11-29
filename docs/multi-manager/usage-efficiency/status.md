@@ -19,9 +19,9 @@ Findings: `findings.md` in this folder.
 
 ## In flight
 - 049 Quiet check-ins, no message nudges to the front desk: dev #884, tab mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, branch worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, round 1.
-- 050 Fewer false alarms (parked, helper agents, waiting on user): dev #885, tab mm-multi-manager-usage-efficiency-dev-050-false-alarms, branch worktree-mm-multi-manager-usage-efficiency-dev-050-false-alarms, round 1.
 
 ## Merged
+- 050 Fewer false alarms: `35b5ca2` (2026-11-29, 1 round). park_session/unpark_session are front desk / project manager tools; sessions #863-866 still to be parked by one of them once its roster server has the new tools.
 - 048 Stop waking managers with short background sleeps: guard (PreToolUse hook) + waiting bullet in all four briefings (2026-11-29, 1 round). Live check of one background sleep still to do.
 - 047 Standing rules printed once, in short form: `30ca7d9` (2026-11-29, 1 round). No real summary set yet (architect writes the first for Nuclear Option and shows the user).
 - 026 Check-ins that cost nothing when nothing happened: `add9843` (2026-11-24, 3 rounds). The mod asks `manager_digest` in code and starts a turn only on news; no timer in the briefings.
