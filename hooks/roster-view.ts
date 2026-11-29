@@ -1,7 +1,7 @@
 // Pure helpers for the front desk pane: turn the roster tools' JSON into what the pane draws,
 // the one-line summary, and which toasts are due. No `$` here, so the logic reads plainly.
 
-import type { PaneModelCell, PaneModels, PaneAnswered, PaneArchitect, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
+import type { PaneModelCell, PaneModels, PaneAnswered, PaneArchitect, PaneHidden, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
 
 // The roster tools' answers, as far as the pane reads them (src/roster/status.ts, tools-health.ts,
 // monitor/enforce.ts). Everything is optional-safe: a field the roster stops sending draws as unknown.
@@ -34,6 +34,8 @@ export type RosterStatus = {
     }[]
     active_goals: { id: number; workstream: string; text: string; spent_usd: number; budget_usd: number | null }[]
   }[]
+  /** The roster from task 052 on: archived projects and workstreams with nothing running. Absent from an older roster. */
+  hidden?: { projects?: { name: string }[]; workstreams?: { project: string; name: string }[] }
   /** The roster from task 020 on; waiting_for_user is then the same as needs_action. */
   needs_action?: (RosterItem & { raised_by: string | null; raised_by_running?: boolean })[]
   for_information?: (RosterItem & { raised_by: string | null; raised_by_running?: boolean })[]
@@ -296,7 +298,9 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     const name = typeof s.name === 'string' ? s.name : `session #${String(s.session_id)}`
     const role = s.role === 'project-manager' ? 'project-manager' : s.role === 'architect' || s.architects === undefined ? 'architect' : 'project-manager'
     if (s.role === 'developer') continue
-    working.push({ name, role, state: sessionState(s), doingNow: doingNowText(s.doing_now) })
+    // An idle manager shows once, under Projects; only a busy or stuck one is "happening now".
+    const state = sessionState(s)
+    if (state === 'busy' || state === 'stuck') working.push({ name, role, state, doingNow: doingNowText(s.doing_now) })
     visit(s, name)
   }
   // A developer's own done item also lands in In review when the roster (an item raised to the front desk) names it.
@@ -313,7 +317,6 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     working,
     digest: { total: digestItems.length, byProject: [...byProject].map(([project, count]) => ({ project, count })).sort((a, b) => b.count - a.count || a.project.localeCompare(b.project)) },
   }
-  if (isDeveloperDetailMissing) missing.push('developer lines (restart the roster to show In review and developers in Working)')
 
   const overLimits: string[] = []
   for (const r of resourceRows) {
@@ -332,7 +335,82 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
 
   const notes = [...(input.failures ?? [])]
   if (missing.length > 0) notes.push(`Some roster details did not load: ${missing.join(', ')}.`)
-  return { projects, waiting, action, info, lanes, models: readModels(input.scorecard), isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+  if (isDeveloperDetailMissing) notes.push(OLD_ROSTER_NOTE)
+  return { projects, waiting, action, info, lanes, models: readModels(input.scorecard), hidden: readHidden(status.hidden), isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+}
+
+/** The one line shown when the front desk's roster connection predates the developer lines (tasks 038/039). */
+export const OLD_ROSTER_NOTE = "Front desk's roster connection is older than the pane: restart the front desk to see developers and In review."
+
+/** The hidden list as the pane keeps it; anything odd (or an older roster with none) is an empty list. */
+export function readHidden(value: unknown): PaneHidden {
+  if (!isRecord(value)) return { projects: [], workstreams: [] }
+  const projects = Array.isArray(value.projects) ? value.projects.filter(isRecord).flatMap(p => (typeof p.name === 'string' ? [p.name] : [])) : []
+  const workstreams = Array.isArray(value.workstreams)
+    ? value.workstreams.filter(isRecord).flatMap(w => (typeof w.project === 'string' && typeof w.name === 'string' ? [{ project: w.project, name: w.name }] : []))
+    : []
+  return { projects, workstreams }
+}
+
+// ---- Folding and fitting (task 052) --------------------------------------------------------------------------------
+
+/** Managers running in a project: its project manager plus its architects. */
+export function runningCount(p: PaneProject): number {
+  return (p.projectManager === null ? 0 : 1) + p.workstreams.filter(w => w.architect !== null).length
+}
+
+/** A project is idle when no project manager and no architect runs. */
+export const isProjectIdle = (p: PaneProject): boolean => runningCount(p) === 0
+
+/** Folded when the user chose so; with no choice saved: folded while idle, open while anything runs. */
+export function isProjectFolded(p: PaneProject, folds: Readonly<Record<string, boolean>>): boolean {
+  return folds[p.name] ?? isProjectIdle(p)
+}
+
+function spendText(p: PaneProject): string {
+  return `today ${money(p.spendTodayUsd)}${p.dailyBudgetUsd === null ? '' : ` of ${money(p.dailyBudgetUsd)}`}`
+}
+
+/** The project's heading line, as a toggle: "▸ shop · today $3.20 · 2 running, 1 goal" folded, "▾ shop · spent today $3.20" open. */
+export function projectLine(p: PaneProject, isFolded: boolean): string {
+  if (!isFolded) return `▾ ${p.name} · spent ${spendText(p)}`
+  const running = runningCount(p)
+  const parts = [running > 0 ? `${running} running` : '', p.goals.length > 0 ? plural(p.goals.length, 'goal') : ''].filter(x => x !== '')
+  return `▸ ${p.name} · ${spendText(p)} · ${parts.length === 0 ? 'idle' : parts.join(', ')}`
+}
+
+/** How many characters a line's text may use so that, with its button on the same row, nothing wraps. */
+export function lineBudget(width: number, buttonLabel = '', indent = 2): number {
+  return Math.max(12, width - indent - (buttonLabel === '' ? 0 : buttonLabel.length + 4))
+}
+
+/** The folded line of a project's idle workstreams: "▸ Idle (5): research, quality-metrics, …". */
+export function idleLine(names: readonly string[], isOpen: boolean, max: number): string {
+  return oneLine(`${isOpen ? '▾' : '▸'} Idle (${names.length})${isOpen ? '' : `: ${names.join(', ')}`}`, max)
+}
+
+/** One architect line, the useful part first and the process count last (cut first): "main: mm-x — idle, quiet 2 min, 26 processes". */
+export function architectLine(w: { name: string; branch: string }, a: PaneArchitect, max: number): string {
+  const place = w.branch === 'main' || w.branch === w.name ? w.name : `${w.name} (branch ${w.branch})`
+  const quiet = a.minutesQuiet === null ? '' : `, quiet ${a.minutesQuiet} min`
+  const processes = a.processes === null ? '' : `, ${a.processes}`
+  return oneLine(`${place}: ${a.name} — ${a.state}${quiet}${processes}`, max)
+}
+
+/** A goal on one line, cut to fit: "Goal #3 (main): Build check… · $1.25 of $5.00". */
+export function goalLine(g: PaneProject['goals'][number], max: number): string {
+  const head = `Goal #${g.id} (${g.workstream}): `
+  const tail = ` · ${money(g.spentUsd)}${g.budgetUsd === null ? '' : ` of ${money(g.budgetUsd)}`}`
+  const room = max - head.length - tail.length
+  // Too narrow for the whole line: cut the line as one piece, the spend going first.
+  if (room < 8) return oneLine(`${head}${g.text}${tail}`, max)
+  return `${head}${oneLine(g.text, room)}${tail}`
+}
+
+/** True when the goal's workstream has a running architect (or is the project manager's own seat while it runs). */
+export function isGoalRunning(p: PaneProject, g: PaneProject['goals'][number]): boolean {
+  const ws = p.workstreams.find(w => w.name.toLowerCase() === g.workstream.toLowerCase())
+  return ws === undefined ? p.projectManager !== null : ws.architect !== null
 }
 
 /** The scorecard as the pane keeps it, or null for anything that is not one (the tool is missing or answered oddly). */

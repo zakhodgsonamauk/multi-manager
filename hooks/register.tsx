@@ -13,10 +13,18 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 
-import type { PaneConfirm, PaneItem, PaneNote, PaneView } from '../types'
+import type { PaneConfirm, PaneItem, PaneNote, PaneProject, PaneView } from '../types'
 import {
   ageText,
+  architectLine,
   bandLine,
+  goalLine,
+  idleLine,
+  isGoalRunning,
+  isProjectFolded,
+  isProjectIdle,
+  lineBudget,
+  projectLine,
   buildView,
   digestLine,
   MODEL_BANDS,
@@ -38,7 +46,6 @@ import {
   isTickTimerPrompt,
   infoLine,
   kindWord,
-  money,
   oneLine,
   paneNotesText,
   pruneAnswered,
@@ -85,6 +92,8 @@ const expandedInfo = atom({ plugin: 'multi-manager', key: 'expandedInfo' } as co
 const isModelsOpen = atom({ plugin: 'multi-manager', key: 'isModelsOpen' } as const, false)
 const modelsBand = atom({ plugin: 'multi-manager', key: 'modelsBand' } as const, 'middle')
 const isDigestOpen = atom({ plugin: 'multi-manager', key: 'isDigestOpen' } as const, false)
+const projectFold = atom({ plugin: 'multi-manager', key: 'projectFold' } as const, {})
+const openFolds = atom({ plugin: 'multi-manager', key: 'openFolds' } as const, [])
 const isRecentOpen = atom({ plugin: 'multi-manager', key: 'isRecentOpen' } as const, false)
 const lastCheck = atom({ plugin: 'multi-manager', key: 'lastCheck' } as const, null)
 const lastTick = atom({ plugin: 'multi-manager', key: 'lastTick' } as const, null)
@@ -395,13 +404,25 @@ const closeGoal = ($: Engine, id: number, state: 'done' | 'cancelled') =>
 const hideWorkstream = ($: Engine, project: string, workstream: string) =>
   act($, async () => {
     await roster($, 'archive_workstream', { project, workstream, archived: true })
-    $.ui.toast(`Hid ${project}/${workstream}. Ask the front desk to show it again.`)
+    $.ui.toast(`Hid ${project}/${workstream}. Show it again under Hidden.`)
   })
 
 const hideProject = ($: Engine, project: string) =>
   act($, async () => {
     await roster($, 'archive_project', { project, archived: true })
-    $.ui.toast(`Hid ${project}. Ask the front desk to show it again.`)
+    $.ui.toast(`Hid ${project}. Show it again under Hidden.`)
+  })
+
+const showWorkstream = ($: Engine, project: string, workstream: string) =>
+  act($, async () => {
+    await roster($, 'archive_workstream', { project, workstream, archived: false })
+    $.ui.toast(`Showing ${project}/${workstream} again.`)
+  })
+
+const showProject = ($: Engine, project: string) =>
+  act($, async () => {
+    await roster($, 'archive_project', { project, archived: false })
+    $.ui.toast(`Showing ${project} again.`)
   })
 
 const openPane = ($: Engine) => $.ui.open({ id: PANE, title: TITLE })
@@ -919,26 +940,150 @@ export const register: Register = on => {
       </Box>
     )
 
+    const width = typeof e.props.bodyColumns === 'number' ? e.props.bodyColumns : 80
+    const folds = await read($, projectFold)
+    const subFolds = await read($, openFolds)
+    const toggleFold = (key: string) => void update($, openFolds, keys => (keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key]))
+
+    /** One goal on one line (cut to fit) with its Close button; the two-step close sits under it. */
+    const goalRow = (goal: PaneProject['goals'][number]) => {
+      const isConfirmingGoal = confirm?.kind === 'close-goal' && confirm.id === goal.id
+      return (
+        <Box key={`goal-${goal.id}`} flexDirection="column">
+          <Box flexDirection="row" gap={1}>
+            <Text dimColor wrap="truncate-end">
+              {'  '}
+              {goalLine(goal, lineBudget(width, 'Close'))}
+            </Text>
+            {!isConfirmingGoal && (
+              <Button
+                key={`goal-close-${goal.id}`}
+                label="Close"
+                dimColor
+                onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'close-goal', id: goal.id }))}
+              />
+            )}
+          </Box>
+          {isConfirmingGoal && (
+            <Box flexDirection="row" gap={1}>
+              <Text>    Close goal #{goal.id}?</Text>
+              <Button key={`goal-done-${goal.id}`} label="Done" variant="primary" onPress={() => void closeGoal($, goal.id, 'done')} />
+              <Button key={`goal-cancelled-${goal.id}`} label="Cancelled" onPress={() => void closeGoal($, goal.id, 'cancelled')} />
+              <Button key={`goal-keep-${goal.id}`} label="Keep" onPress={cancel} />
+            </Box>
+          )}
+        </Box>
+      )
+    }
+
     const projects = view.projects.map(project => {
-      const budget = project.dailyBudgetUsd === null ? '' : ` of ${money(project.dailyBudgetUsd)}`
+      const isFolded = isProjectFolded(project, folds)
+      const heading = (
+        <Button
+          key={`project-toggle-${project.name}`}
+          label={oneLine(projectLine(project, isFolded), lineBudget(width, '', 0))}
+          plain
+          onPress={() => void update($, projectFold, saved => ({ ...saved, [project.name]: !isFolded }))}
+        />
+      )
+      if (isFolded) {
+        return (
+          <Box key={`project-${project.name}`} flexDirection="column">
+            {heading}
+          </Box>
+        )
+      }
       // Hiding is offered only where nothing runs; the roster refuses it anyway while an architect does.
-      const isIdle = project.projectManager === null && project.workstreams.every(ws => ws.architect === null)
+      const isIdle = isProjectIdle(project)
       const isConfirmingHide = confirm?.kind === 'hide-project' && confirm.project === project.name
+      const idleWs = project.workstreams.filter(ws => ws.architect === null)
+      const idleKey = `idle:${project.name}`
+      const isIdleOpen = subFolds.includes(idleKey)
+      const goalsKey = `goals:${project.name}`
+      const isGoalsOpen = subFolds.includes(goalsKey)
+      const liveGoals = project.goals.filter(g => isGoalRunning(project, g))
+      const otherGoals = project.goals.filter(g => !isGoalRunning(project, g))
+
+      const idleRow = (ws: PaneProject['workstreams'][number]) => {
+        const isConfirmingHideWs = confirm?.kind === 'hide-workstream' && confirm.project === project.name && confirm.workstream === ws.name
+        return (
+          <Box key={`ws-${project.name}-${ws.name}`} flexDirection="column">
+            <Box flexDirection="row" gap={1}>
+              <Text dimColor wrap="truncate-end">
+                {'  '}
+                {oneLine(`${ws.name} (branch ${ws.branch}): no architect running`, lineBudget(width, 'Hide'))}
+              </Text>
+              {!isConfirmingHideWs && (
+                <Button
+                  key={`hide-ws-${project.name}-${ws.name}`}
+                  label="Hide"
+                  dimColor
+                  onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'hide-workstream', project: project.name, workstream: ws.name }))}
+                />
+              )}
+            </Box>
+            {isConfirmingHideWs && (
+              <Box flexDirection="row" gap={1}>
+                <Text>    Hide {ws.name} in {project.name}? Nothing is deleted.</Text>
+                <Button key={`hide-ws-yes-${project.name}-${ws.name}`} label="Yes, hide it" variant="primary" onPress={() => void hideWorkstream($, project.name, ws.name)} />
+                <Button key={`hide-ws-no-${project.name}-${ws.name}`} label="Cancel" onPress={cancel} />
+              </Box>
+            )}
+          </Box>
+        )
+      }
+
+      const architectRow = (ws: PaneProject['workstreams'][number]) => {
+        const a = ws.architect
+        if (a === null) return null
+        const indent = ws.isManaged ? '    ' : '  '
+        const isConfirming = confirm?.kind === 'stop' && confirm.project === project.name && confirm.workstream === ws.name
+        return (
+          <Box key={`ws-${project.name}-${ws.name}`} flexDirection="column">
+            <Box flexDirection="row" gap={1}>
+              <Text color={a.state === 'stuck' || a.state === 'dead' ? 'red' : undefined} wrap="truncate-end">
+                {indent}
+                {architectLine(ws, a, lineBudget(width, 'Stop', indent.length))}
+              </Text>
+              {!isConfirming && (
+                <Button
+                  key={`stop-${a.sessionId}`}
+                  label="Stop"
+                  dimColor
+                  onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'stop', project: project.name, workstream: ws.name, name: a.name }))}
+                />
+              )}
+            </Box>
+            {a.developers !== null && (
+              <Text dimColor wrap="truncate-end">
+                {indent}  {oneLine(a.developers, lineBudget(width, '', indent.length + 2))}
+              </Text>
+            )}
+            {isConfirming && (
+              <Box flexDirection="row" gap={1}>
+                <Text>    Stop {a.name} and its developers? Its tab closes.</Text>
+                <Button key={`stop-yes-${a.sessionId}`} label="Yes, stop it" variant="primary" onPress={() => void stopArchitect($, project.name, ws.name, a.name)} />
+                <Button key={`stop-no-${a.sessionId}`} label="Cancel" onPress={cancel} />
+              </Box>
+            )}
+          </Box>
+        )
+      }
+
       return (
         <Box key={`project-${project.name}`} flexDirection="column" marginBottom={1}>
-          <Box flexDirection="row" gap={1}>
-            <Text bold>
-              {project.name} <Text dimColor>· spent today {money(project.spendTodayUsd)}{budget}</Text>
-            </Text>
-            {isIdle && !isConfirmingHide && (
+          {heading}
+          {isIdle && !isConfirmingHide && (
+            <Box flexDirection="row" gap={1}>
+              <Text>{'  '}</Text>
               <Button
                 key={`hide-project-${project.name}`}
                 label="Hide project"
                 dimColor
                 onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'hide-project', project: project.name }))}
               />
-            )}
-          </Box>
+            </Box>
+          )}
           {isConfirmingHide && (
             <Box flexDirection="row" gap={1}>
               <Text>  Hide project {project.name}? Nothing is deleted.</Text>
@@ -947,113 +1092,63 @@ export const register: Register = on => {
             </Box>
           )}
           {project.projectManager !== null && (
-            <Text color={project.projectManager.state === 'stuck' || project.projectManager.state === 'dead' ? 'red' : undefined}>
+            <Text color={project.projectManager.state === 'stuck' || project.projectManager.state === 'dead' ? 'red' : undefined} wrap="truncate-end">
               {'  '}
-              {project.projectManager.name} (project manager) — {project.projectManager.state}
-              {project.projectManager.model === null ? '' : `, model ${project.projectManager.model}`}
+              {oneLine(
+                `${project.projectManager.name} (project manager) — ${project.projectManager.state}${project.projectManager.model === null ? '' : `, model ${project.projectManager.model}`}`,
+                lineBudget(width),
+              )}
             </Text>
           )}
           {/* The project manager's architects come right under it, one step further in. */}
-          {[...project.workstreams.filter(ws => ws.isManaged), ...project.workstreams.filter(ws => !ws.isManaged)].map(ws => {
-            const a = ws.architect
-            const indent = ws.isManaged ? '    ' : '  '
-            const place = `${ws.name} (branch ${ws.branch})`
-            if (a === null) {
-              const isConfirmingHideWs = confirm?.kind === 'hide-workstream' && confirm.project === project.name && confirm.workstream === ws.name
-              return (
-                <Box key={`ws-${project.name}-${ws.name}`} flexDirection="column">
-                  <Box flexDirection="row" gap={1}>
-                    <Text dimColor>  {place}: no architect running</Text>
-                    {!isConfirmingHideWs && (
-                      <Button
-                        key={`hide-ws-${project.name}-${ws.name}`}
-                        label="Hide"
-                        dimColor
-                        onPress={() =>
-                          void update($, confirmAtom, (): PaneConfirm => ({ kind: 'hide-workstream', project: project.name, workstream: ws.name }))
-                        }
-                      />
-                    )}
-                  </Box>
-                  {isConfirmingHideWs && (
-                    <Box flexDirection="row" gap={1}>
-                      <Text>    Hide {ws.name} in {project.name}? Nothing is deleted.</Text>
-                      <Button
-                        key={`hide-ws-yes-${project.name}-${ws.name}`}
-                        label="Yes, hide it"
-                        variant="primary"
-                        onPress={() => void hideWorkstream($, project.name, ws.name)}
-                      />
-                      <Button key={`hide-ws-no-${project.name}-${ws.name}`} label="Cancel" onPress={cancel} />
-                    </Box>
-                  )}
-                </Box>
-              )
-            }
-            const quiet = a.minutesQuiet === null ? '' : `, quiet ${a.minutesQuiet} min`
-            const processes = a.processes === null ? '' : `, ${a.processes}`
-            const isConfirming = confirm?.kind === 'stop' && confirm.project === project.name && confirm.workstream === ws.name
-            return (
-              <Box key={`ws-${project.name}-${ws.name}`} flexDirection="column">
-                <Box flexDirection="row" gap={1}>
-                  <Text color={a.state === 'stuck' || a.state === 'dead' ? 'red' : undefined}>
-                    {indent}
-                    {place}: {a.name} — {a.state}
-                    {quiet}
-                    {processes}
-                  </Text>
-                  {!isConfirming && (
-                    <Button
-                      key={`stop-${a.sessionId}`}
-                      label="Stop"
-                      dimColor
-                      onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'stop', project: project.name, workstream: ws.name, name: a.name }))}
-                    />
-                  )}
-                </Box>
-                {a.developers !== null && <Text dimColor>{indent}  {a.developers}</Text>}
-                {isConfirming && (
-                  <Box flexDirection="row" gap={1}>
-                    <Text>    Stop {a.name} and its developers? Its tab closes.</Text>
-                    <Button key={`stop-yes-${a.sessionId}`} label="Yes, stop it" variant="primary" onPress={() => void stopArchitect($, project.name, ws.name, a.name)} />
-                    <Button key={`stop-no-${a.sessionId}`} label="Cancel" onPress={cancel} />
-                  </Box>
-                )}
-              </Box>
-            )
-          })}
-          {project.goals.map(goal => {
-            const isConfirmingGoal = confirm?.kind === 'close-goal' && confirm.id === goal.id
-            return (
-              <Box key={`goal-${goal.id}`} flexDirection="column">
-                <Box flexDirection="row" gap={1}>
-                  <Text dimColor wrap="wrap">
-                    {'  '}Goal #{goal.id} ({goal.workstream}): {oneLine(goal.text, 100)} · {money(goal.spentUsd)}
-                    {goal.budgetUsd === null ? '' : ` of ${money(goal.budgetUsd)}`}
-                  </Text>
-                  {!isConfirmingGoal && (
-                    <Button
-                      key={`goal-close-${goal.id}`}
-                      label="Close"
-                      dimColor
-                      onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'close-goal', id: goal.id }))}
-                    />
-                  )}
-                </Box>
-                {isConfirmingGoal && (
-                  <Box flexDirection="row" gap={1}>
-                    <Text>    Close goal #{goal.id}?</Text>
-                    <Button key={`goal-done-${goal.id}`} label="Done" variant="primary" onPress={() => void closeGoal($, goal.id, 'done')} />
-                    <Button key={`goal-cancelled-${goal.id}`} label="Cancelled" onPress={() => void closeGoal($, goal.id, 'cancelled')} />
-                    <Button key={`goal-keep-${goal.id}`} label="Keep" onPress={cancel} />
-                  </Box>
-                )}
-              </Box>
-            )
-          })}
+          {[...project.workstreams.filter(ws => ws.isManaged), ...project.workstreams.filter(ws => !ws.isManaged)].map(architectRow)}
+          {idleWs.length > 0 && (
+            <Button key={`idle-toggle-${project.name}`} label={`  ${idleLine(idleWs.map(ws => ws.name), isIdleOpen, lineBudget(width, '', 2))}`} plain dimColor onPress={() => toggleFold(idleKey)} />
+          )}
+          {isIdleOpen && idleWs.map(idleRow)}
+          {liveGoals.map(goalRow)}
+          {otherGoals.length > 0 && (
+            <Button
+              key={`goals-toggle-${project.name}`}
+              label={`  ${isGoalsOpen ? '▾' : '▸'} Other open goals (${otherGoals.length})`}
+              plain
+              dimColor
+              onPress={() => toggleFold(goalsKey)}
+            />
+          )}
+          {isGoalsOpen && otherGoals.map(goalRow)}
         </Box>
       )
     })
+
+    const hiddenCount = view.hidden.projects.length + view.hidden.workstreams.length
+    const isHiddenOpen = subFolds.includes('hidden')
+    const hiddenSection =
+      hiddenCount === 0 ? null : (
+        <Box flexDirection="column">
+          <Button key="hidden-toggle" label={`${isHiddenOpen ? '▾' : '▸'} Hidden (${hiddenCount})`} plain dimColor onPress={() => toggleFold('hidden')} />
+          {isHiddenOpen &&
+            view.hidden.projects.map(name => (
+              <Box key={`hidden-project-${name}`} flexDirection="row" gap={1}>
+                <Text dimColor wrap="truncate-end">
+                  {'  '}
+                  {oneLine(`${name} (project)`, lineBudget(width, 'Show'))}
+                </Text>
+                <Button key={`show-project-${name}`} label="Show" dimColor onPress={() => void showProject($, name)} />
+              </Box>
+            ))}
+          {isHiddenOpen &&
+            view.hidden.workstreams.map(w => (
+              <Box key={`hidden-ws-${w.project}-${w.name}`} flexDirection="row" gap={1}>
+                <Text dimColor wrap="truncate-end">
+                  {'  '}
+                  {oneLine(`${w.project}/${w.name}`, lineBudget(width, 'Show'))}
+                </Text>
+                <Button key={`show-ws-${w.project}-${w.name}`} label="Show" dimColor onPress={() => void showWorkstream($, w.project, w.name)} />
+              </Box>
+            ))}
+        </Box>
+      )
 
     const isConfirmingPause = confirm?.kind === 'pause'
     const controls = view.isPaused ? (
@@ -1135,6 +1230,7 @@ export const register: Register = on => {
           ))}
         <Text bold>Projects</Text>
         {projects.length === 0 ? <Text dimColor>No projects yet.</Text> : projects}
+        {hiddenSection}
         {view.overLimits.length > 0 && <Text bold>Over a limit</Text>}
         {view.overLimits.map(line => (
           <Text color="red">

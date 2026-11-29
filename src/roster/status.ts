@@ -101,6 +101,8 @@ export interface StatusSummary {
   /** Same as needs_action; kept so older readers keep working. */
   waiting_for_user: ItemStatus[];
   projects: ProjectStatus[];
+  /** What the user hid and can show again: archived projects and archived workstreams (of shown projects) with nothing running. */
+  hidden: { projects: { name: string }[]; workstreams: { project: string; name: string }[] };
 }
 
 const ITEM_SELECT = `SELECT i.id, i.kind, i.state, i.body, i.answer, i.goal_id, i.seen, i.created_at,
@@ -201,6 +203,18 @@ export function statusSummary(db: DatabaseSync, now: Date = new Date(), staleAft
   const desk = frontDesk(db, now);
   const kinds = (list: readonly string[]) => list.map((k) => `'${k}'`).join(', ');
   const needsAction = itemRows(db, `WHERE i.addressed_to = ? AND i.state = 'open' AND i.kind IN (${kinds(ACTION_KINDS)})`, [desk.id]);
+  const all = listProjects(db);
+  const isShown = (project: Project): boolean => project.archived_at === null || shownWorkstreams(db, project).some((w) => w.architect !== undefined);
+  const hidden: StatusSummary['hidden'] = { projects: [], workstreams: [] };
+  for (const project of all) {
+    if (!isShown(project)) {
+      if (runningProjectManager(db, project.id) === undefined) hidden.projects.push({ name: project.name });
+      continue;
+    }
+    for (const w of listWorkstreams(db, project.name)) {
+      if (w.archived_at !== null && runningArchitect(db, w.id) === undefined) hidden.workstreams.push({ project: project.name, name: w.name });
+    }
+  }
   return {
     generated_at: iso(now),
     stale_after_minutes: staleAfterMinutes,
@@ -213,8 +227,9 @@ export function statusSummary(db: DatabaseSync, now: Date = new Date(), staleAft
       'i.created_at DESC, i.id DESC',
     ),
     waiting_for_user: needsAction,
-    projects: listProjects(db)
-      .filter((project) => project.archived_at === null || shownWorkstreams(db, project).some((w) => w.architect !== undefined))
+    hidden,
+    projects: all
+      .filter(isShown)
       .map((project) => projectStatus(db, project, now, staleAfterMinutes, desk.id)),
   };
 }

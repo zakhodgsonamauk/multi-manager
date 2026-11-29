@@ -259,6 +259,9 @@ test('the pane draws a status with null entries and missing fields without faili
   roster.install(on)
   await startFrontDesk($, clock)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // The project is idle (folded) and its goal belongs to no running architect (folded too): open both.
+  await ui.press({ key: 'project-toggle-shop' })
+  await ui.press({ key: 'goals-toggle-shop' })
   expect(await ui.find({ type: 'Text', text: /Goal #3/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Roster unavailable/ })).toBeUndefined()
   await ui.unmount()
@@ -272,5 +275,35 @@ test('two identical notes both draw (the test kit cannot see a Text key; keys ar
   await startFrontDesk($, clock)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /database is locked/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// ---- Task 052: an older roster answer, and the one-line developer-detail note --------------------------------------
+
+test('a roster answer with no hidden field draws no Hidden line and no note', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, {})
+  oddRoster(GOOD_ANSWERS()).install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'hidden-toggle' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /did not load|older than the pane/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('developer health without developer detail gives the one new note; a current roster gives none', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  mock.env(on, {})
+  const old = {
+    paused: false,
+    sessions: [{ session_id: 2, name: 'mm-arch-shop', role: 'architect', state: 'ok', status: 'busy', minutes_quiet: 2, developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] } }],
+  }
+  oddRoster({ ...GOOD_ANSWERS(), team_health: JSON.stringify(old) }).install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const note = await ui.findAll({ type: 'Text', text: /older than the pane/ })
+  expect(note).toHaveLength(1)
+  expect((note[0] as { text: string }).text).toBe("Front desk's roster connection is older than the pane: restart the front desk to see developers and In review.")
+  expect(await ui.find({ type: 'Text', text: /did not load/ })).toBeUndefined()
   await ui.unmount()
 })

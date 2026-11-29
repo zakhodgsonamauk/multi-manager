@@ -117,6 +117,9 @@ export type PaneModelCell = {
 /** The pane's Models section; null when the roster has no model_scorecard tool. */
 export type PaneModels = { totalTasks: number; cells: PaneModelCell[] };
 
+/** What the user hid and can show again (from the roster's `hidden` answer; empty for an older roster). */
+export type PaneHidden = { projects: string[]; workstreams: { project: string; name: string }[] };
+
 /** Everything the pane, band and status line draw, built from one round of roster calls. */
 export type PaneView = {
   projects: PaneProject[];
@@ -129,6 +132,7 @@ export type PaneView = {
   lanes: PaneLanes;
   /** Per-model scorecard (task 045); null when the roster is older than that. */
   models: PaneModels | null;
+  hidden: PaneHidden;
   isPaused: boolean;
   /** Plain lines for sessions over a process limit. */
   overLimits: string[];
@@ -199,6 +203,10 @@ declare module 'claude-code' {
       isModelsOpen: boolean;
       /** The difficulty band the Models table shows: 'low', 'middle' or 'high'. */
       modelsBand: string;
+      /** Per project name: true = folded to one line, false = open; a missing name uses the default (folded when idle). */
+      projectFold: Record<string, boolean>;
+      /** Open sub-folds: "idle:<project>", "goals:<project>" and "hidden". All folded by default. */
+      openFolds: string[];
       /** The last scheduled check-in the pane swallowed (nothing to act on), shown in the band; null once a check-in was let through. */
       lastCheck: { at: number; word: 'all quiet' | 'nothing new' | 'paused' } | null;
       /** The last check-in let through to the model: its digest fingerprint and time (ms). Empty fingerprint after a quiet check (the time stays); null when none yet. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGoal, requireGoal, updateGoal } from '../src/roster/goals.ts';
 import { closeItem, listItems, raiseItem } from '../src/roster/items.ts';
-import { addProject, requireWorkstream } from '../src/roster/projects.ts';
+import { addProject, requireWorkstream, setProjectArchived, setWorkstreamArchived } from '../src/roster/projects.ts';
 import { checkIn, registerSession, setSessionModel, setSessionState, startFrontDesk } from '../src/roster/sessions.ts';
 import { reportSpend } from '../src/roster/spend.ts';
 import { statusSummary } from '../src/roster/status.ts';
@@ -183,4 +183,36 @@ test('status splits what needs action (oldest first) from information (newest fi
   assert.equal(status.for_information[0].body.length <= 120, true);
   assert.equal(status.for_information[0].body_cut, true);
   assert.deepEqual(status.waiting_for_user, status.needs_action);
+});
+
+test('status lists archived idle projects and workstreams under hidden', (t) => {
+  const db = tempRoster(t);
+  startFrontDesk(db, 'mm-front-desk', new Date('2026-11-29T09:00:00.000Z'));
+  addProject(db, { name: 'shop', folder: 'C:\\s', workstreams: [{ name: 'ui', branch: 'ui' }, { name: 'api', branch: 'api' }] });
+  addProject(db, { name: 'nuclear-option', folder: 'C:\\n', workstreams: [{ name: 'extra', branch: 'extra' }] });
+  setWorkstreamArchived(db, 'shop', 'ui', true);
+  setProjectArchived(db, 'nuclear-option', true);
+  // A workstream of the hidden project is not listed on its own: Show on the project brings it back as it was.
+  setWorkstreamArchived(db, 'nuclear-option', 'extra', true);
+
+  const status = statusSummary(db);
+  assert.deepEqual(status.hidden.projects, [{ name: 'nuclear-option' }]);
+  assert.deepEqual(status.hidden.workstreams, [{ project: 'shop', name: 'ui' }]);
+  assert.deepEqual(status.projects.map((p) => p.name), ['shop']);
+  assert.deepEqual(status.projects[0].workstreams.map((w) => w.name).sort(), ['api', 'main']);
+});
+
+test('an archived workstream with a running architect is not hidden', (t) => {
+  const db = tempRoster(t);
+  const now = new Date('2026-11-29T09:00:00.000Z');
+  const desk = startFrontDesk(db, 'mm-front-desk', now);
+  const shop = addProject(db, { name: 'shop', folder: 'C:\\s', workstreams: [{ name: 'ui', branch: 'ui' }] });
+  const ui = requireWorkstream(db, shop.id, 'ui');
+  // Hidden first (refused while an architect runs), then an architect starts there again.
+  setWorkstreamArchived(db, 'shop', 'ui', true);
+  registerSession(db, { role: 'architect', parentId: desk.id, projectId: shop.id, workstreamId: ui.id, name: 'mm-shop-ui' }, now);
+
+  const status = statusSummary(db, now);
+  assert.deepEqual(status.hidden.workstreams, []);
+  assert.deepEqual(status.projects[0].workstreams.filter((w) => w.name === 'ui').map((w) => w.architect?.name), ['mm-shop-ui']);
 });

@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -228,7 +228,7 @@ test('lanes: an old roster without role or developer lines still files by name a
   expect(view.lanes.readyToMerge.map(i => i.id)).toEqual([21])
   expect(view.lanes.inReview).toEqual([])
   expect(view.lanes.working.map(w => w.name)).toEqual(['mm-shop-main'])
-  expect(view.notes.join(' ')).toContain('developer lines')
+  expect(view.notes.join(' ')).toContain('roster connection is older than the pane')
 })
 
 test('lanes: Working shows what each session is doing and how long ago; no action recorded reads as the state', () => {
@@ -297,4 +297,109 @@ test('the Models section reads the scorecard, says not enough data, and ignores 
   expect(readModels(undefined)).toBeNull()
   expect(readModels({ cells: 'x' })).toBeNull()
   expect(buildView({ items: [] }, NOW).models).toBeNull()
+})
+
+// ---- Task 052: Working lane rule, folding and fitting helpers ----------------------------------------------------------
+
+test('lanes: an idle project manager and an idle architect are left out of Working; a developer stays; a busy architect is in both places', () => {
+  const idle = {
+    paused: false,
+    sessions: [
+      sess(1, 'mm-shop-pm', 'project-manager', {
+        status: 'idle',
+        architects: [
+          sess(2, 'mm-shop-main', 'architect', {
+            status: 'idle',
+            developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] },
+            developer_sessions: [sess(3, 'mm-shop-main-dev-001-cart', 'developer', { review: null })],
+          }),
+        ],
+      }),
+    ],
+  }
+  const view = buildView({ status: LANE_STATUS, health: idle, items: [] }, NOW)
+  expect(view.lanes.working.map(w => [w.name, w.role])).toEqual([['mm-shop-main-dev-001-cart', 'developer']])
+  // A busy architect with a doing-now line appears in Working too.
+  const busy = {
+    paused: false,
+    sessions: [sess(2, 'mm-shop-main', 'architect', { status: 'busy', doing_now: { action: 'editing a.ts', minutes_ago: 1 } })],
+  }
+  expect(buildView({ status: LANE_STATUS, health: busy, items: [] }, NOW).lanes.working.map(w => [w.name, w.doingNow])).toEqual([['mm-shop-main', 'editing a.ts, 1 min ago']])
+  // "no news" counts as not busy.
+  const quiet = { paused: false, sessions: [sess(2, 'mm-shop-main', 'architect', { status: 'unknown' })] }
+  expect(buildView({ status: LANE_STATUS, health: quiet, items: [] }, NOW).lanes.working).toEqual([])
+})
+
+const proj = (extra: Record<string, unknown> = {}) =>
+  buildView({ status: { waiting_for_user: [], projects: [{ name: 'shop', spend_today_usd: 3.2, daily_budget_usd: 20, workstreams: [], active_goals: [], ...extra }] } }, NOW).projects[0]!
+
+test('projects fold by default when idle, open when anything runs, and a saved choice wins', () => {
+  const idle = proj({ workstreams: [{ name: 'main', branch: 'main', architect: null }] })
+  const running = proj({ workstreams: [{ name: 'main', branch: 'main', architect: { session_id: 2, name: 'mm-shop-main' } }] })
+  const withPm = proj({ project_manager: { session_id: 1, name: 'mm-shop-pm', state: 'running', model: null, last_checkin_at: null } })
+  expect([isProjectIdle(idle), isProjectIdle(running), isProjectIdle(withPm)]).toEqual([true, false, false])
+  expect([isProjectFolded(idle, {}), isProjectFolded(running, {}), isProjectFolded(withPm, {})]).toEqual([true, false, false])
+  expect([isProjectFolded(idle, { shop: false }), isProjectFolded(running, { shop: true })]).toEqual([false, true])
+  expect(runningCount(running)).toBe(1)
+  expect(runningCount(withPm)).toBe(1)
+})
+
+test('the folded project line carries name, spend today and a short count; a zero part is left out', () => {
+  const goals = [{ id: 1, workstream: 'main', text: 'a', spent_usd: 0, budget_usd: null }]
+  const pm = { session_id: 1, name: 'mm-shop-pm', state: 'running', model: null, last_checkin_at: null }
+  const arch = { name: 'main', branch: 'main', architect: { session_id: 2, name: 'mm-shop-main' } }
+  expect(projectLine(proj({ project_manager: pm, workstreams: [arch, { ...arch, name: 'ui' }], active_goals: goals }), true)).toBe('▸ shop · today $3.20 of $20.00 · 3 running, 1 goal')
+  expect(projectLine(proj({ active_goals: goals }), true)).toBe('▸ shop · today $3.20 of $20.00 · 1 goal')
+  expect(projectLine(proj({ workstreams: [arch] }), true)).toBe('▸ shop · today $3.20 of $20.00 · 1 running')
+  expect(projectLine(proj(), true)).toBe('▸ shop · today $3.20 of $20.00 · idle')
+  expect(projectLine(proj({ daily_budget_usd: null }), false)).toBe('▾ shop · spent today $3.20')
+})
+
+test('fit helpers: the budget leaves room for the button, the idle line is cut with …, the architect line puts the process count last', () => {
+  expect(lineBudget(48, 'Hide')).toBe(48 - 2 - 4 - 4)
+  expect(lineBudget(70)).toBe(68)
+  expect(lineBudget(10, 'Close')).toBe(12)
+  const names = ['research', 'quality-metrics', 'pane-status', 'usage-efficiency']
+  expect(idleLine(names, false, 200)).toBe('▸ Idle (4): research, quality-metrics, pane-status, usage-efficiency')
+  const cut = idleLine(names, false, 30)
+  expect(cut).toHaveLength(30)
+  expect(cut.endsWith('…')).toBe(true)
+  expect(idleLine(names, true, 30)).toBe('▾ Idle (4)')
+  const a = { sessionId: 2, name: 'mm-x', state: 'idle' as const, minutesQuiet: 2, developers: null, troubledDevelopers: [], processes: '26 processes' }
+  expect(architectLine({ name: 'improvements', branch: 'main' }, a, 200)).toBe('improvements: mm-x — idle, quiet 2 min, 26 processes')
+  expect(architectLine({ name: 'improvements', branch: 'main' }, a, 30)).toBe('improvements: mm-x — idle, qu…')
+  expect(architectLine({ name: 'ui', branch: 'feature/ui' }, a, 200)).toContain('ui (branch feature/ui): mm-x')
+  const g = { id: 3, workstream: 'main', text: 'Build the whole checkout flow with payments', spentUsd: 1.25, budgetUsd: 5 }
+  expect(goalLine(g, 200)).toBe('Goal #3 (main): Build the whole checkout flow with payments · $1.25 of $5.00')
+  expect(goalLine(g, 50)).toHaveLength(50)
+  expect(goalLine(g, 50)).toContain('· $1.25 of $5.00')
+  expect(goalLine(g, 30)).toHaveLength(30)
+})
+
+test('a goal counts as running when its workstream has an architect, or it is the project manager seat while one runs', () => {
+  const p = proj({
+    workstreams: [{ name: 'main', branch: 'main', architect: { session_id: 2, name: 'a' } }, { name: 'ui', branch: 'ui', architect: null }],
+    project_manager: { session_id: 1, name: 'pm', state: 'running', model: null, last_checkin_at: null },
+  })
+  const g = (workstream: string) => ({ id: 1, workstream, text: '', spentUsd: 0, budgetUsd: null })
+  expect([isGoalRunning(p, g('main')), isGoalRunning(p, g('ui')), isGoalRunning(p, g('pm'))]).toEqual([true, false, true])
+})
+
+test('readHidden keeps the roster hidden list and reads an older or odd answer as empty', () => {
+  expect(readHidden({ projects: [{ name: 'nuclear-option' }, null, { name: 3 }], workstreams: [{ project: 'shop', name: 'old' }, { project: 'x' }] })).toEqual({
+    projects: ['nuclear-option'],
+    workstreams: [{ project: 'shop', name: 'old' }],
+  })
+  expect(readHidden(undefined)).toEqual({ projects: [], workstreams: [] })
+  expect(buildView({ status: { waiting_for_user: [], projects: [] } }, NOW).hidden).toEqual({ projects: [], workstreams: [] })
+  expect(buildView({ status: { waiting_for_user: [], projects: [], hidden: { projects: [{ name: 'a' }], workstreams: [] } } }, NOW).hidden.projects).toEqual(['a'])
+})
+
+test('notes: the developer-detail case is the one new line and replaces the old wording; other missing parts keep theirs', () => {
+  const devsOnly = { paused: false, sessions: [sess(2, 'mm-shop-main', 'architect', { developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] } })] }
+  const status = { waiting_for_user: [], projects: [] }
+  expect(buildView({ status, health: devsOnly, items: [], resources: [] }, NOW).notes).toEqual([OLD_ROSTER_NOTE])
+  const both = buildView({ status, health: devsOnly, items: { nope: true }, resources: [] }, NOW).notes
+  expect(both).toEqual(['Some roster details did not load: open items.', OLD_ROSTER_NOTE])
+  expect(buildView({ status, health: LANE_HEALTH, items: [], resources: [] }, NOW).notes).toEqual([])
 })

@@ -516,7 +516,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'status',
     {
       description:
-        'Status summary (compact JSON): needs_action first (open decisions for the user, oldest first), then for_information (open notes, newest first), then per project workstreams, architects (stale?), active goals, open items, spend today. Items waiting for the user are listed once; waiting_for_user is a copy of needs_action for older readers.',
+        'Status summary (compact JSON): needs_action first (open decisions for the user, oldest first), then for_information (open notes, newest first), then per project workstreams, architects (stale?), active goals, open items, spend today; hidden lists archived projects and workstreams with nothing running (the pane Show button brings them back). Items waiting for the user are listed once; waiting_for_user is a copy of needs_action for older readers.',
       inputSchema: {},
     },
     () => guard(() => JSON.stringify(statusSummary(db))),

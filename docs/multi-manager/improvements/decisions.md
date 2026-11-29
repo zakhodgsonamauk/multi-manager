@@ -109,3 +109,10 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: lines with a button never wrap: text is cut with "…"; process counts go last so they are cut first.
 - Decision: the "did not load" note stays as a check but becomes one plain line telling the reader to restart the front desk; it disappears once the front desk's roster connection is current.
 - Order with usage-efficiency (#877): its task 051 (front desk fresh start) is in flight and edits `hooks/register.tsx` and `hooks/roster-view.ts`. 052 is dispatched only after 051 merges.
+
+## 2026-11-29 — Task 052 implementation details (developer)
+- Decision: "Hide project" sits on its own row under an opened project heading, so the heading (now a toggle button) is never cut by it.
+- Decision: an architect line drops "(branch …)" when the branch is main or equals the workstream name; it shows otherwise.
+- Decision: a goal line too narrow for its spend is cut as one piece (the spend goes first) so it still fits next to Close.
+- Decision: when developer detail is missing together with other parts, the new one-line note is its own line beside "Some roster details did not load: …" (which then lists only the other parts).
+- Decision: an archived project with a running project manager is neither shown nor listed under hidden (nothing is hidden-and-idle about it).

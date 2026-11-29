@@ -294,8 +294,8 @@ test('the pane lists projects, architects and waiting items on terminal and desk
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect((await ui.find({ type: 'Text', text: /^shop/ }))?.text).toContain('spent today $3.20 of $20.00')
-    expect((await ui.find({ type: 'Text', text: /^ *main \(branch/ }))?.text).toContain('main (branch main): mm-arch-shop — busy, quiet 2 min, 12 processes (limit 40)')
+    expect((await ui.find({ type: 'Button', key: 'project-toggle-shop' }))?.props.label).toBe('▾ shop · spent today $3.20 of $20.00')
+    expect((await ui.find({ type: 'Text', text: /^ *main: mm-arch-shop/ }))?.text).toContain('main: mm-arch-shop — busy, quiet 2 min, 12 processes (limit 40)')
     expect(await ui.find({ type: 'Text', text: /1 developer \(1 fine\)/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Goal #3 \(main\): Build checkout · \$1\.25 of \$5\.00/ })).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /^#12/ }))?.text).toBe('#12 sign-off (shop) from mm-arch-shop · 5 min ago')
@@ -617,11 +617,14 @@ test('Hide shows only where no architect runs, asks first, and calls the hiding 
   expect(await ui.find({ type: 'Button', key: 'hide-ws-shop-main' })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: 'hide-project-shop' })).toBeUndefined()
 
+  // Idle workstreams and idle projects are folded: open them first.
+  await ui.press({ key: 'idle-toggle-shop' })
   await ui.press({ key: 'hide-ws-shop-ui' })
   expect(fake.toolCalls('archive_workstream')).toHaveLength(0)
   await ui.press({ key: 'hide-ws-yes-shop-ui' })
   expect(fake.toolCalls('archive_workstream').map(c => c.args)).toEqual([{ project: 'shop', workstream: 'ui', archived: true }])
 
+  await ui.press({ key: 'project-toggle-blog' })
   await ui.press({ key: 'hide-project-blog' })
   await ui.press({ key: 'hide-project-no-blog' })
   expect(fake.toolCalls('archive_project')).toHaveLength(0)
@@ -641,6 +644,7 @@ test('a refused hide says why', async ($, on) => {
   await startFrontDesk($, clock)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'project-toggle-blog' })
   await ui.press({ key: 'hide-project-blog' })
   await ui.press({ key: 'hide-project-yes-blog' })
   await ui.unmount()
@@ -714,11 +718,11 @@ test('the pane shows the project manager and puts its architects one level deepe
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const pm = await ui.find({ type: 'Text', text: /project manager/ })
   expect(pm?.text).toContain('mm-shop-pm (project manager) — busy, model opus')
-  const managed = await ui.find({ type: 'Text', text: /\(branch feature\/ui\)|ui \(branch ui\)/ })
-  const own = await ui.find({ type: 'Text', text: /main \(branch main\): mm-shop-main/ })
+  const managed = await ui.find({ type: 'Text', text: /^ +ui: mm-shop-ui/ })
+  const own = await ui.find({ type: 'Text', text: /^ +main: mm-shop-main/ })
   // Managed architects sit two spaces deeper than the one under the front desk.
-  expect(managed?.text).toMatch(/^ {4}ui \(branch ui\): mm-shop-ui — busy/)
-  expect(own?.text).toMatch(/^ {2}main \(branch main\): mm-shop-main — busy/)
+  expect(managed?.text).toMatch(/^ {4}ui: mm-shop-ui — busy/)
+  expect(own?.text).toMatch(/^ {2}main: mm-shop-main — busy/)
   expect(await ui.find({ type: 'Text', text: /^ {6}2 developers \(1 fine; 1 stuck: mm-shop-ui-dev\)/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'stop-11' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'stop-13' })).toBeDefined()
@@ -734,7 +738,7 @@ test('a status from before project managers draws as before, with no note about 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /project manager/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /did not load/ })).toBeUndefined()
-  expect((await ui.find({ type: 'Text', text: /^ *main \(branch/ }))?.text).toMatch(/^ {2}main \(branch main\): mm-arch-shop/)
+  expect((await ui.find({ type: 'Text', text: /^ *main: mm-arch-shop/ }))?.text).toMatch(/^ {2}main: mm-arch-shop/)
   await ui.unmount()
 })
 
@@ -1721,7 +1725,7 @@ test('empty lanes draw no header, and a roster without developer lines or roles 
   expect(lines.some(l => /^In review/.test(l))).toBe(false)
   expect(lines.some(l => /Updates/.test(l))).toBe(false)
   expect(lines.some(l => /^Working \(1\)/.test(l))).toBe(true)
-  expect(lines.some(l => /developer lines/.test(l))).toBe(true)
+  expect(lines.some(l => /roster connection is older than the pane/.test(l))).toBe(true)
   expect(lines.some(l => /error|Roster unavailable/i.test(l))).toBe(false)
   await ui.unmount()
 })
