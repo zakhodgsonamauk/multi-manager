@@ -82,7 +82,7 @@ test('the tab script sets SKIP_GATE=1 so the project-check Stop hook stays out o
 test('the tab script removes every inherited Claude Code and session-identity variable before running claude', () => {
   const { script } = launch(false);
   assert.deepEqual([...INHERITED_CLAUDE_VARS], [
-    'CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_MESSAGING_SOCKET',
+    'CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_MESSAGING_SOCKET',
     'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID',
   ]);
   assert.deepEqual([...INHERITED_MM_VARS], ['MM_ROLE', 'MM_SESSION_ID', 'MM_PARENT_ID', 'MM_VOICE']);

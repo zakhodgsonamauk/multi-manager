@@ -64,3 +64,9 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: against an old roster the pane files done reports by the raiser's name (health role, then a `-dev-` name check), leaves In review empty, and adds the note "developer lines" when an architect has developers but no detail.
 - Decision: the digest line starts collapsed (new `isDigestOpen` state); Ready to merge rows keep the Clear button. Fingerprint code is untouched, so wake-ups are unchanged.
 - Who: the developer (task 038).
+
+## 2026-11-29 — task 043: launched tabs keep their own messaging name
+- Context: launched tabs showed under the project manager's name in `ListAgents`. The launcher and the tab wrapper already removed `CLAUDECODE`, `CLAUDE_PID` and every `CLAUDE_CODE_*` variable, but not `CLAUDE_JOB_DIR`, the launching session's job folder (e.g. `jobs\816ad233`), which the tab then adopted as its own identity.
+- Decision: one shared list, `SESSION_IDENTITY_VARS` in `src/launch/wrapper.ts` (each with a why-comment), now including `CLAUDE_JOB_DIR`. The tab wrapper script, `launchEnv` and the front desk's clear list all use it. `MM_*` variables travel in the session settings file, so stripping never touches them. `sessionEnv` untouched (task 041).
+- Not changed: running sessions keep their wrong name until relaunched.
+- Who: the developer (task 043).

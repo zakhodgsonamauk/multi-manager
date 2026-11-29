@@ -19,7 +19,7 @@ import { heldPorts } from './dev-setup.ts';
 import { ensureWatcher, pruneStaleGraphData, releaseWatcher, type CodeGraphProject, type CodeGraphResult } from '../codegraph/codegraph.ts';
 import { installedPluginFolders } from '../roster/skill-broker.ts';
 import { ensureTerminalProfile } from './terminal-profile.ts';
-import { isWrapperProcess } from './wrapper.ts';
+import { isSessionIdentityVar, isWrapperProcess } from './wrapper.ts';
 
 export interface RunResult {
   code: number;
@@ -74,7 +74,7 @@ export interface CodeGraphLifecycle {
  */
 export function launchEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return Object.fromEntries(
-    Object.entries(env).filter(([key]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_PID$)/.test(key) || key === 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS'),
+    Object.entries(env).filter(([key]) => !isSessionIdentityVar(key)),
   );
 }
 

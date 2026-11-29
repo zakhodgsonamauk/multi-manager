@@ -137,6 +137,7 @@ test('the real wrapper records its pid and exit code and strips Claude variables
     ...process.env,
     CLAUDECODE: '1',
     CLAUDE_PID: '1',
+    CLAUDE_JOB_DIR: 'jobs-parent',
     CLAUDE_CODE_CHILD_SESSION: '1',
     CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1',
     MM_KEEP: '1',
@@ -151,7 +152,7 @@ test('the real wrapper records its pid and exit code and strips Claude variables
   const seen = JSON.parse(readFileSync(envOut, 'utf8')) as { cwd: string; k: string[] };
   assert.equal(seen.cwd.toLowerCase(), dir.toLowerCase());
   const keys = new Set(seen.k.map((k) => k.toUpperCase()));
-  for (const gone of ['CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_CODE_CHILD_SESSION']) assert.ok(!keys.has(gone), gone);
+  for (const gone of ['CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_JOB_DIR', 'CLAUDE_CODE_CHILD_SESSION']) assert.ok(!keys.has(gone), gone);
   assert.ok(keys.has('CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS'));
   assert.ok(keys.has('MM_KEEP'));
 });

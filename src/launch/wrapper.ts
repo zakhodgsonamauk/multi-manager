@@ -94,6 +94,23 @@ export function jobSnippet(maxProcesses?: number): string {
   ].join('\n');
 }
 
+/**
+ * Exact-name variables of the launching Claude Code session that a new tab must not inherit (besides every
+ * CLAUDE_CODE_* one, which carries session id, messaging socket and token, child-session flag and notes folder).
+ * With them the tab adopts the launcher's identity and shows for messaging under its name, not its own -n name.
+ */
+export const SESSION_IDENTITY_VARS = [
+  'CLAUDECODE', // marks "running inside Claude Code"; makes the new tab a child session of the launcher
+  'CLAUDE_PID', // process id of the launching session's claude.exe
+  'CLAUDE_JOB_DIR', // the launching session's job folder: it names the session (e.g. jobs\816ad233) and the tab adopted it
+] as const;
+
+/** True for a variable the launching session owns (identity above, or any CLAUDE_CODE_* except the agent-teams switch). */
+export function isSessionIdentityVar(name: string): boolean {
+  if (name === 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS') return false;
+  return (SESSION_IDENTITY_VARS as readonly string[]).includes(name) || name.startsWith('CLAUDE_CODE_');
+}
+
 export function buildWrapperScript(spec: WrapperSpec): string {
   const files = sessionFiles(spec.stateDir, spec.sessionId);
   const program = spec.program === undefined ? 'claude' : psQuote(spec.program);
@@ -106,7 +123,7 @@ export function buildWrapperScript(spec: WrapperSpec): string {
     `[IO.File]::WriteAllText(${psQuote(files.wrapperPid)}, "$PID")`,
     jobSnippet(spec.maxProcesses),
     // A tab that inherits the calling session's variables never registers for messaging (spike step 3).
-    `Get-ChildItem env: | Where-Object { $_.Name -eq 'CLAUDECODE' -or $_.Name -eq 'CLAUDE_PID' -or ($_.Name -like 'CLAUDE_CODE_*' -and $_.Name -ne 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS') } | ForEach-Object { Remove-Item -LiteralPath "env:$($_.Name)" }`,
+    `Get-ChildItem env: | Where-Object { ${SESSION_IDENTITY_VARS.map((v) => `$_.Name -eq '${v}'`).join(' -or ')} -or ($_.Name -like 'CLAUDE_CODE_*' -and $_.Name -ne 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS') } | ForEach-Object { Remove-Item -LiteralPath "env:$($_.Name)" }`,
     `Set-Location -LiteralPath ${psQuote(spec.folder)}`,
     `& ${claude}`,
     `$mmCode = if ($null -eq $LASTEXITCODE) { 0 } else { $LASTEXITCODE }`,

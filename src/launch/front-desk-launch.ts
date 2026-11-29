@@ -32,6 +32,7 @@ export function ensureClusterDir(folder: string): void {
 export const INHERITED_CLAUDE_VARS = [
   'CLAUDECODE',
   'CLAUDE_PID',
+  'CLAUDE_JOB_DIR',
   'CLAUDE_CODE_CHILD_SESSION',
   'CLAUDE_CODE_ENTRYPOINT',
   'CLAUDE_CODE_MESSAGING_SOCKET',

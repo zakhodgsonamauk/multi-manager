@@ -102,6 +102,20 @@ test('launchEnv drops the calling Claude session variables but keeps the rest', 
   assert.deepEqual(env, { PATH: 'x', CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1', MM_ROLE: 'architect' });
 });
 
+test('launchEnv also drops the launching session job folder (CLAUDE_JOB_DIR) and keeps MM_*, PATH and user variables', () => {
+  const env = launchEnv({
+    PATH: 'x',
+    CLAUDE_JOB_DIR: 'C:\\jobs\\816ad233',
+    CLAUDE_CODE_SESSION_ID: 'parent',
+    CLAUDE_CODE_CHILD_NOTES_DIR: 'n',
+    CLAUDE_CODE_MESSAGING_TOKEN: 't',
+    MM_ROLE: 'developer',
+    MM_SESSION_ID: '9',
+    MY_TOOL: 'keep',
+  });
+  assert.deepEqual(env, { PATH: 'x', MM_ROLE: 'developer', MM_SESSION_ID: '9', MY_TOOL: 'keep' });
+});
+
 test('hidesWindow is false only for wt.exe', () => {
   assert.equal(hidesWindow(String.raw`C:\Users\me\AppData\Local\Microsoft\WindowsApps\wt.exe`), false);
   assert.equal(hidesWindow('wt.exe'), false);
