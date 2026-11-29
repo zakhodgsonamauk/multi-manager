@@ -90,6 +90,21 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     statusFailures: 0,
     /** Tools that never answer (a hung roster). */
     hang: new Set<string>(),
+    /** The roster's front desk fresh-start marks (task 051), on the test clock; `missing`: an older roster without the tool. */
+    fresh: {
+      missing: false,
+      now: () => 0,
+      limit: 200_000,
+      requestedAt: null as number | null,
+      noteAt: null as number | null,
+      expiredAt: null as number | null,
+      pendingAt: null as number | null,
+      unseen: 0,
+      /** Runs inside the begin call, before it answers (something that starts meanwhile). */
+      onBegin: undefined as undefined | (() => Promise<void>),
+      /** How many of the next finish calls fail (a roster blip). */
+      finishFailures: 0,
+    },
   }
   const answer = (tool: string, args: Record<string, unknown>): unknown => {
     switch (tool) {
@@ -154,6 +169,30 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
       case 'front_desk_digest':
         if (roster.digest === undefined) throw new Error('Unknown tool: front_desk_digest')
         return roster.digest
+      case 'front_desk_fresh_start': {
+        const f = roster.fresh
+        if (f.missing) throw new Error('Unknown tool: front_desk_fresh_start')
+        if (args.action === 'finish' && f.finishFailures > 0) {
+          f.finishFailures -= 1
+          throw new Error('roster blip')
+        }
+        const t = f.now()
+        if (args.action === 'request') [f.requestedAt, f.expiredAt] = [t, null]
+        else if (args.action === 'cancel') [f.requestedAt, f.noteAt] = [null, null]
+        else if (args.action === 'expire') [f.requestedAt, f.noteAt, f.expiredAt] = [null, null, t]
+        else if (args.action === 'begin') f.pendingAt = t
+        else if (args.action === 'abort') f.pendingAt = null
+        else if (args.action === 'finish') [f.pendingAt, f.requestedAt] = [null, null]
+        return {
+          now: t,
+          limit_tokens: f.limit,
+          requested_at: f.requestedAt,
+          note_ready: f.requestedAt !== null && f.noteAt !== null && f.noteAt >= f.requestedAt,
+          expired_at: f.expiredAt,
+          pending_at: f.pendingAt,
+          unseen_open: f.unseen,
+        }
+      }
       case 'model_scorecard':
         if (roster.scorecard === undefined) throw new Error('Unknown tool: model_scorecard')
         return roster.scorecard
@@ -184,8 +223,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
   }
   const install = (on: On): void => {
     on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:multi-manager:roster' } }))
-    on('mcp.call', (_, e) => {
+    on('mcp.call', async (_, e) => {
       roster.calls.push({ tool: e.tool, args: e.args })
+      if (e.tool === 'front_desk_fresh_start' && e.args.action === 'begin' && roster.fresh.onBegin !== undefined) await roster.fresh.onBegin()
       if (roster.hang.has(e.tool)) return new Promise<never>(() => undefined)
       const failure = e.tool === 'close_item' ? roster.closeFail[Number(e.args.item_id)] : undefined
       if (failure !== undefined) return { value: { content: [{ type: 'text', text: failure }], isError: true } }
@@ -430,7 +470,8 @@ test('a plain session polls nothing until it becomes the front desk', async ($, 
   fake.install(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.advance(POLL_MS * 3)
-  expect(fake.roster.calls).toEqual([])
+  // Only one look for a start-again mark a clear left behind (task 051): no polling, no status.
+  expect(fake.roster.calls.map(c => c.tool)).toEqual(['front_desk_fresh_start'])
 
   await $.tool.call({ tool: START_FRONT_DESK } as never)
   await clock.settle()
@@ -1748,4 +1789,297 @@ test('an older roster without model_scorecard shows no Models section and no err
   expect(await ui.find({ type: 'Text', text: /did not load|unavailable|Unknown tool/ })).toBeUndefined()
   expect(fake.toolCalls('model_scorecard').length).toBeGreaterThan(0)
   await ui.unmount()
+})
+
+// ---- Front desk fresh start (task 051) -------------------------------------------------------------------------------
+
+const MIN = 60_000
+const FRESH_LINE_START = 'The Multi-Manager check-in is due: fresh start.'
+
+/** A front desk with a big conversation, no unseen items and a quiet user; the commands the pane runs are recorded. */
+async function freshDesk($: Engine, on: On, options: { tokens?: number; start?: boolean; env?: Record<string, string> } = {}) {
+  const clock = mock.clock(on, { now: Date.parse('2026-11-29T09:00:00.000Z') })
+  mock.env(on, options.env ?? {})
+  const fake = fakeRoster({ items: [] })
+  fake.install(on)
+  fake.roster.digest = QUIET
+  fake.roster.fresh.now = () => clock.now()
+  const state: { tokens: number | undefined; commands: string[]; clearFails: boolean; startFails: boolean; turns: number } = { tokens: options.tokens ?? 500_000, commands: [], clearFails: false, startFails: false, turns: 0 }
+  on('session.usage', () => ({ value: { startedAt: 0, context: { ...(state.tokens === undefined ? {} : { tokens: state.tokens }), window: 1_000_000 }, rateLimits: [] } }))
+  on('command.run', (_, e) => {
+    if (e.command === 'clear' && state.clearFails) throw new Error('refused')
+    if (e.command === 'multi-manager:front-desk' && state.startFails) throw new Error('not now')
+    state.commands.push(e.command)
+    return { text: '' }
+  })
+  on('turn.start', () => ({ turnId: `t${(state.turns += 1)}` }))
+  on('turn.complete', () => ({ text: '' }))
+  if (options.start !== false) await startFrontDesk($, clock)
+  const asks = () => fake.roster.prompts.filter(p => p.startsWith(FRESH_LINE_START))
+  return { clock, fake, state, asks }
+}
+
+test('spike: the pane can run the built-in clear command through $.command.run (the kit hands it to the engine)', async ($, on) => {
+  const { state } = await freshDesk($, on, { start: false })
+  await $.command.run({ command: 'clear', args: '' } as never)
+  expect(state.commands).toEqual(['clear'])
+})
+
+test('a big conversation, idle for 30 minutes, with nothing unseen: the note line is submitted once', async ($, on) => {
+  const { clock, fake, asks } = await freshDesk($, on)
+  await due(clock, 20 * MIN)
+  expect(asks()).toHaveLength(0)
+  await due(clock, 12 * MIN)
+  expect(asks()).toHaveLength(1)
+  expect(asks()[0]).toBe('The Multi-Manager check-in is due: fresh start. Write your handover note with front_desk_note, then stop.')
+  await due(clock, 10 * MIN)
+  expect(asks()).toHaveLength(1)
+  expect(fake.roster.fresh.requestedAt).not.toBeNull()
+})
+
+test('the note stored and the desk idle: clear runs, then the start command once, and the pending mark is cleared', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  expect(asks()).toHaveLength(1)
+  await due(clock, 2 * MIN)
+  expect(state.commands).toEqual([]) // no note yet
+  fake.roster.fresh.noteAt = clock.now()
+  await due(clock, 30_000)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+  expect(fake.roster.fresh.requestedAt).toBeNull()
+  await due(clock, 20 * MIN)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+})
+
+test('a running turn holds the clear back until it ends', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  fake.roster.fresh.noteAt = clock.now()
+  await $.turn.start({ text: 'working', turnId: 'x' })
+  await due(clock, 2 * MIN)
+  expect(state.commands).toEqual([])
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'x', reason: 'answer' } as never)
+  await due(clock, 30_000)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+})
+
+test('under the limit: nothing happens', async ($, on) => {
+  const d = await freshDesk($, on, { tokens: 150_000 })
+  await due(d.clock, 90 * MIN)
+  expect([d.asks().length, d.state.commands.length]).toEqual([0, 0])
+})
+
+test('typed to 20 minutes in: no note line until 30 quiet minutes after that', async ($, on) => {
+  const { clock, asks } = await freshDesk($, on)
+  await due(clock, 20 * MIN)
+  await $.prompt.submit({ text: 'status please', origin: { kind: 'composer' } } as never)
+  await due(clock, 25 * MIN)
+  expect(asks()).toHaveLength(0)
+  await due(clock, 6 * MIN)
+  expect(asks()).toHaveLength(1)
+})
+
+test('mid-turn: no note line while a turn runs', async ($, on) => {
+  const { clock, asks } = await freshDesk($, on)
+  await $.turn.start({ text: 'long job', turnId: 'x' })
+  await due(clock, 90 * MIN)
+  expect(asks()).toHaveLength(0)
+})
+
+test('an unseen sign-off or question addressed to the front desk blocks the note line', async ($, on) => {
+  const { clock, fake, asks } = await freshDesk($, on)
+  fake.roster.fresh.unseen = 1
+  await due(clock, 90 * MIN)
+  expect(asks()).toHaveLength(0)
+  fake.roster.fresh.unseen = 0
+  await due(clock, MIN)
+  expect(asks()).toHaveLength(1)
+})
+
+test('no note within 30 minutes: no clear, the expiry is stored, and no new request for 2 hours', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  expect(asks()).toHaveLength(1)
+  await due(clock, 31 * MIN)
+  expect(state.commands).toEqual([])
+  expect(fake.roster.fresh.requestedAt).toBeNull()
+  expect(fake.roster.fresh.expiredAt).not.toBeNull()
+  await due(clock, 100 * MIN)
+  expect(asks()).toHaveLength(1)
+  await due(clock, 30 * MIN) // over 2 hours after the expiry
+  expect(asks()).toHaveLength(2)
+})
+
+test('the user types after the request: the fresh start is cancelled, even if the note arrives', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  expect(asks()).toHaveLength(1)
+  await $.prompt.submit({ text: 'wait, one more thing', origin: { kind: 'composer' } } as never)
+  fake.roster.fresh.noteAt = clock.now()
+  await due(clock, 2 * MIN)
+  expect(fake.roster.fresh.requestedAt).toBeNull()
+  await due(clock, 10 * MIN)
+  expect(state.commands).toEqual([])
+  expect(asks()).toHaveLength(1)
+})
+
+test('prompts another session sent are not the user typing', async ($, on) => {
+  const { clock, asks } = await freshDesk($, on)
+  await due(clock, 20 * MIN)
+  await $.prompt.submit({ text: 'check roster item #4', origin: { kind: 'peer-send-message' } } as never)
+  await due(clock, 12 * MIN)
+  expect(asks()).toHaveLength(1)
+})
+
+test('a pane reloaded after the clear with the pending mark set sends the start command exactly once', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on, { tokens: 8_000, start: false })
+  fake.roster.fresh.pendingAt = clock.now() - 20_000
+  await startFrontDesk($, clock)
+  await due(clock, 45_000)
+  expect(state.commands).toEqual(['multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+  await due(clock, 30 * MIN)
+  expect(state.commands).toEqual(['multi-manager:front-desk'])
+})
+
+test('a pending mark older than 10 minutes is dropped without a start', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on, { tokens: 8_000, start: false })
+  fake.roster.fresh.pendingAt = clock.now() - 11 * MIN
+  await startFrontDesk($, clock)
+  await due(clock, 45_000)
+  expect(state.commands).toEqual([])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+})
+
+test('a clear that is refused starts nothing and leaves no pending mark', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on)
+  state.clearFails = true
+  await due(clock, 32 * MIN)
+  fake.roster.fresh.noteAt = clock.now()
+  await due(clock, 30_000)
+  expect(state.commands).toEqual([])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+  // The refusal stores the expiry: later ticks ask for no second note within 2 hours.
+  expect(fake.roster.fresh.expiredAt).not.toBeNull()
+  const asked = fake.roster.prompts.filter(p => p.startsWith(FRESH_LINE_START)).length
+  await due(clock, 100 * MIN)
+  expect(fake.roster.prompts.filter(p => p.startsWith(FRESH_LINE_START))).toHaveLength(asked)
+  expect(state.commands).toEqual([])
+})
+
+test('the front desk flag lost after the clear (pending mark set): the start command is sent once', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on, { tokens: 8_000, start: false })
+  fake.roster.fresh.pendingAt = clock.now() - 10_000
+  // No start_front_desk call and no MM_ROLE: the pane does not know it is the front desk.
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await due(clock, 45_000)
+  expect(state.commands).toEqual(['multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+  await due(clock, 30 * MIN)
+  expect(state.commands).toEqual(['multi-manager:front-desk'])
+})
+
+test('the inline start command failing is retried on the next tick, once', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on)
+  state.startFails = true
+  await due(clock, 32 * MIN)
+  fake.roster.fresh.noteAt = clock.now()
+  await due(clock, 20_000)
+  expect(state.commands).toEqual(['clear'])
+  expect(fake.roster.fresh.pendingAt).not.toBeNull()
+  state.startFails = false
+  await due(clock, 30_000)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+  await due(clock, 20 * MIN)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+})
+
+test('an old roster without front_desk_fresh_start: no note, no clear, no crash', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  fake.roster.fresh.missing = true
+  await due(clock, 3 * 60 * MIN)
+  expect(asks()).toHaveLength(0)
+  expect(state.commands).toEqual([])
+  expect(fake.toolCalls('status').length).toBeGreaterThan(0) // the pane itself still works
+})
+
+test('an unknown conversation size never starts a fresh start', async ($, on) => {
+  const { clock, state, asks } = await freshDesk($, on)
+  state.tokens = undefined
+  await due(clock, 3 * 60 * MIN)
+  expect([asks().length, state.commands.length]).toEqual([0, 0])
+})
+
+test('an architect never runs the fresh start', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on, { start: false, env: { MM_ROLE: 'architect' } })
+  fake.roster.managerDigest = { quiet: true, paused: false, act_on: [], idle_past_limit: [], new_items: [], action_keys: [], fingerprint: 'm' }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await due(clock, 3 * 60 * MIN)
+  expect(fake.toolCalls('front_desk_fresh_start')).toHaveLength(0)
+  expect([asks().length, state.commands.length]).toEqual([0, 0])
+})
+
+test('a plain session that never became the front desk never runs the fresh start', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on, { start: false })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await due(clock, 3 * 60 * MIN)
+  expect(fake.toolCalls('front_desk_fresh_start').length).toBeLessThanOrEqual(1) // one look at the pending mark per load
+  expect([asks().length, state.commands.length]).toEqual([0, 0])
+})
+
+test('a check-in or turn starting between the idle look and the clear: no clear, then it happens once the desk is idle', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  fake.roster.fresh.noteAt = clock.now()
+  fake.roster.fresh.onBegin = async () => {
+    fake.roster.fresh.onBegin = undefined
+    await $.turn.start({ text: 'a check-in just began', turnId: 'late' }) // starts after the idle look, before the clear
+  }
+  await due(clock, 30_000)
+  expect(state.commands).toEqual([])
+  expect(fake.roster.fresh.pendingAt).toBeNull() // aborted: nothing was cleared
+  expect(fake.roster.fresh.requestedAt).not.toBeNull() // the request and its note stay
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'late', reason: 'answer' } as never)
+  await due(clock, 30_000)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+})
+
+test('the start command went in but the roster blipped on finish: only the finish is retried, the command never', async ($, on) => {
+  const { clock, fake, state } = await freshDesk($, on)
+  fake.roster.fresh.finishFailures = 1
+  await due(clock, 32 * MIN)
+  fake.roster.fresh.noteAt = clock.now()
+  await due(clock, 20_000)
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).not.toBeNull()
+  await due(clock, 10 * MIN) // past the pause a failed call brings, several ticks
+  expect(state.commands).toEqual(['clear', 'multi-manager:front-desk'])
+  expect(fake.roster.fresh.pendingAt).toBeNull()
+})
+
+test('a size that dips under the limit cancels the request with a cool-down: no new note turn for 2 hours', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  expect(asks()).toHaveLength(1)
+  state.tokens = 100_000
+  await due(clock, 30_000)
+  expect(fake.roster.fresh.requestedAt).toBeNull()
+  expect(fake.roster.fresh.expiredAt).not.toBeNull()
+  state.tokens = 500_000 // flickers back
+  await due(clock, 100 * MIN)
+  expect(asks()).toHaveLength(1)
+  expect(state.commands).toEqual([])
+})
+
+test('an unknown size mid-request cancels it with the cool-down too', async ($, on) => {
+  const { clock, fake, state, asks } = await freshDesk($, on)
+  await due(clock, 32 * MIN)
+  state.tokens = undefined
+  await due(clock, 30_000)
+  expect(fake.roster.fresh.expiredAt).not.toBeNull()
+  state.tokens = 500_000
+  await due(clock, 60 * MIN)
+  expect(asks()).toHaveLength(1)
 })

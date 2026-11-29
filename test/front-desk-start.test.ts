@@ -31,11 +31,12 @@ function bigRoster(t: TestContext) {
   return { db, desk };
 }
 
-test('the whole start_front_desk text stays under 25,000 characters with large data', (t) => {
+test('the whole start_front_desk text stays under 27,500 characters with large data', (t) => {
   const { db, desk } = bigRoster(t);
   const text = frontDeskStartText(db, pluginRoot, desk);
   console.log(`start_front_desk text size, 3 projects, 20 goals + 20 items + 5 waiting x 5000 chars: ${text.length}`);
-  assert.equal(text.length < 25_000, true);
+  // Cap raised 25,000 to 27,500 (task 051 send-back, architect decision): main was already at 26,394 from other work.
+  assert.equal(text.length < 27_500, true);
 });
 
 test('the status part of the start text is compact JSON that parses', (t) => {

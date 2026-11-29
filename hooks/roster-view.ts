@@ -657,3 +657,75 @@ export function bandLine(view: PaneView | null, check: LastCheck | null): string
 export function digestContext(digest: unknown): string {
   return `Multi-Manager check-in digest (from the pane; act from this, do not call status or team_health unless it lacks a detail you need): ${JSON.stringify(digest)}`
 }
+
+// ---- Front desk fresh start (task 051) -------------------------------------------------------------------------
+// When the front desk's conversation is big and the user has been away, the pane has the front desk write a handover
+// note, then clears the conversation and starts the front desk again. The decision is pure so the tests can run it on
+// a simulated clock; any doubt means no fresh start.
+
+/** The user must have typed nothing for this long. */
+export const FRESH_QUIET_MS = 30 * 60_000
+/** A request whose note never came is dropped after this long (the managers' own limit). */
+export const FRESH_REQUEST_TTL_MS = 30 * 60_000
+/** After a request expired, no new one for this long. */
+export const FRESH_COOLDOWN_MS = 2 * 60 * 60_000
+/** A "start me again" mark older than this is dropped unsent: the moment has gone. */
+export const FRESH_PENDING_MAX_MS = 10 * 60_000
+/** A failing or missing fresh-start tool (an old roster) is not asked again for this long. */
+export const FRESH_RETRY_MS = 5 * 60_000
+/** The one line that asks for the note. It opens like every check-in the panel starts, so it is not counted as the user's activity. */
+export const FRESH_LINE = `${CHECK_IN_OPENING}: fresh start. Write your handover note with front_desk_note, then stop.`
+/** The command that starts the front desk again after the clear. */
+export const FRESH_START_COMMAND = 'multi-manager:front-desk'
+
+/** What `front_desk_fresh_start` answers; every time is on the roster's own clock (`now`). */
+export type FreshState = {
+  now: number
+  limit_tokens: number
+  requested_at: number | null
+  note_ready: boolean
+  expired_at: number | null
+  pending_at: number | null
+  unseen_open: number
+}
+
+/** Reads the roster's answer, or undefined when it is not what the pane expects (an old or odd roster). */
+export function readFreshState(value: unknown): FreshState | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const v = value as Record<string, unknown>
+  const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+  const now = num(v.now)
+  const limit = num(v.limit_tokens)
+  const unseen = num(v.unseen_open)
+  if (now === null || limit === null || limit <= 0 || unseen === null || typeof v.note_ready !== 'boolean') return undefined
+  return { now, limit_tokens: limit, requested_at: num(v.requested_at), note_ready: v.note_ready, expired_at: num(v.expired_at), pending_at: num(v.pending_at), unseen_open: unseen }
+}
+
+/** A prompt a person sent (the terminal, the phone, a channel), as against one the system, a timer, a session or this panel sent. */
+export function isHumanPrompt(origin: { kind: string }): boolean {
+  return ['composer', 'bridge', 'channel', 'auto-continuation', 'sdk'].includes(origin.kind)
+}
+
+export type FreshDecision = 'none' | 'request' | 'cancel' | 'expire' | 'clear' | 'send-start' | 'drop-pending'
+
+/**
+ * What the pane does next. The caller has already ruled out a turn running and the panel's own check-in in flight
+ * (except for the pending mark, which waits for nothing). `tokens` is undefined when the size is unknown: then never.
+ */
+export function decideFreshStart(input: { state: FreshState; tokens: number | undefined; userQuietMs: number }): FreshDecision {
+  const { state: s, tokens, userQuietMs } = input
+  if (s.pending_at !== null) return s.now - s.pending_at <= FRESH_PENDING_MAX_MS ? 'send-start' : 'drop-pending'
+  const isOver = tokens !== undefined && tokens > s.limit_tokens
+  if (s.requested_at !== null) {
+    const asked = s.now - s.requested_at
+    // The user typed since the request: off (their quiet time starts over by itself). The conversation no longer big, or its
+    // size unknown: off too, but with the cool-down, so a size that flickers cannot start a billed note turn every few minutes.
+    if (userQuietMs < asked) return 'cancel'
+    if (!isOver) return 'expire'
+    if (s.note_ready) return 'clear'
+    return asked > FRESH_REQUEST_TTL_MS ? 'expire' : 'none'
+  }
+  if (!isOver || userQuietMs < FRESH_QUIET_MS || s.unseen_open > 0) return 'none'
+  if (s.expired_at !== null && s.now - s.expired_at < FRESH_COOLDOWN_MS) return 'none'
+  return 'request'
+}

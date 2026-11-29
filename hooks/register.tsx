@@ -27,7 +27,12 @@ import {
   checkInText,
   decideTick,
   digestContext,
+  decideFreshStart,
   dueToasts,
+  FRESH_LINE,
+  FRESH_RETRY_MS,
+  FRESH_START_COMMAND,
+  isHumanPrompt,
   isPanelTick,
   isScheduledTick,
   isTickTimerPrompt,
@@ -39,10 +44,12 @@ import {
   pruneAnswered,
   quote,
   readDigest,
+  readFreshState,
   recentLine,
   rosterJson,
   timerNotice,
   timerRefusal,
+  type FreshState,
   type LastCheck,
   type RosterAnswerReply,
   type RosterNudge,
@@ -109,6 +116,20 @@ let lastLoopAt: number | undefined
 /** The old timer's check-in has been told once to delete its timer. */
 let isTimerNoticed = false
 const drafts = new Map<number, string>()
+
+// Fresh start (task 051): module state, lost on a reload. What must survive a clear lives in the roster.
+/** When the user last typed to the front desk (or used the pane); starts at activation, so a reload waits out the quiet time again. */
+let lastUserAt: number | undefined
+/** A turn of the main conversation is under way (turn.start seen, turn.complete not yet). */
+let isTurnRunning = false
+/** The fresh start's clear-and-start sequence is running: the loop starts nothing else of its own meanwhile. */
+let isFreshRunning = false
+/** The roster's "start me again" mark was looked at once since this load: a reload after the clear finds it and sends the start. */
+let isPendingChecked = false
+/** The fresh-start tool failed (an old roster, a refusal): no new try until then. */
+let freshRetryAt = 0
+/** The start command went in but the roster did not take the mark off yet: only that is retried, never the command. */
+let isStartSent = false
 
 /** Architects and developers run the plugin too: they never draw or poll. */
 const isOtherRole = async ($: Engine): Promise<boolean> => {
@@ -212,6 +233,7 @@ const loopTick = async ($: Engine): Promise<void> => {
     // An architect or project manager has no pane to refresh: only its quiet check-in runs.
     if (!isManager) void poll($)
     void maybeCheckIn($)
+    if (!isManager) void maybeFreshStart($)
   } catch {
     // The next turn tries again.
   }
@@ -265,6 +287,7 @@ const findItem = async ($: Engine, id: number): Promise<PaneItem | undefined> =>
  * the chat, and (for an answer) keep it in the 24-hour list. The model hears of it in the prompt.submit hook below.
  */
 const recordAction = async ($: Engine, id: number, answerText?: string): Promise<void> => {
+  lastUserAt = await $.clock.now() // the user is at the pane: no fresh start under their hands
   const item = await findItem($, id)
   const note: PaneNote = { id, kind: item?.kind ?? 'item', raisedBy: item?.raisedBy ?? null, ...(answerText === undefined ? {} : { answer: answerText }) }
   await update($, paneNotes, queue => [...queue, note])
@@ -511,6 +534,113 @@ const maybeCheckIn = async ($: Engine): Promise<void> => {
   }
 }
 
+/** The roster's fresh-start marks and the limit; undefined on any doubt (an old roster without the tool, a refusal, odd data). */
+const freshCall = async ($: Engine, action: 'state' | 'request' | 'cancel' | 'expire' | 'begin' | 'abort' | 'finish'): Promise<FreshState | undefined> => {
+  try {
+    return readFreshState(await roster($, 'front_desk_fresh_start', { action }))
+  } catch {
+    freshRetryAt = (await $.clock.now()) + FRESH_RETRY_MS
+    return undefined
+  }
+}
+
+/**
+ * A turn, or a check-in line the panel has asked to submit, is under way right now (read live, not from an earlier look).
+ * `checkInStartedAt` alone is not counted: it is also set for the quiet 15-second peek at the digest, which runs beside
+ * this loop on every tick and would block the clear for good; the check-in that matters sets `commandAskedAt`.
+ */
+const isBusyNow = (): boolean => isTurnRunning || commandAskedAt !== undefined
+
+/** Sends the start command once and takes the roster's mark off; a failed mark removal is retried without sending again. */
+const startAgain = async ($: Engine): Promise<void> => {
+  if (!isStartSent) {
+    if (!(await runCommand($, FRESH_START_COMMAND))) return // the mark stays: the next tick tries again (10 minutes at most)
+    isStartSent = true
+  }
+  if ((await freshCall($, 'finish')) !== undefined) isStartSent = false
+}
+
+/** Runs one slash command through the engine; false on any failure. */
+const runCommand = async ($: Engine, command: string): Promise<boolean> => {
+  try {
+    await $.command.run({ command, args: '' } as never)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The front desk's fresh start, checked on the 15-second loop. A big conversation, an idle desk and a quiet user: ask for
+ * a handover note (one line, which the panel's own check-in matcher knows); once it is stored and the desk is idle, clear
+ * the conversation and start the front desk again. Any doubt (an old roster, a failed call, an unknown size) does nothing.
+ * Never throws, never stacks.
+ */
+const maybeFreshStart = async ($: Engine): Promise<void> => {
+  if (isFreshRunning) return
+  isFreshRunning = true
+  try {
+    if (await isOtherRole($)) return
+    // A pane that lost its front desk flag (a clear may reset it) is not sure it is the front desk: it looks once at the
+    // roster's start-again mark (only the front desk's roster server answers) and sends the start if one is set.
+    const isDesk = await read($, isFrontDesk)
+    if (!isDesk && isPendingChecked) return
+    const now = await $.clock.now()
+    lastUserAt ??= now
+    if (now < freshRetryAt) return
+    // The mark a clear left behind comes first and waits for nothing: the conversation is already empty.
+    const isIdle = !isBusyNow()
+    if (isPendingChecked && !isIdle) return // after the first look, nothing starts under a running turn
+    const usage = await $.session.usage().catch(() => undefined)
+    const state = await freshCall($, 'state')
+    if (state === undefined) return
+    isPendingChecked = true
+    const decision = decideFreshStart({ state, tokens: usage?.context.tokens, userQuietMs: now - lastUserAt })
+    if (!isDesk && decision !== 'send-start' && decision !== 'drop-pending') return
+    if (decision === 'send-start') {
+      // Once: the mark is cleared after the command went in; an in-flight guard stops a second try meanwhile.
+      await startAgain($)
+    } else if (decision === 'drop-pending') {
+      isStartSent = false
+      await freshCall($, 'finish')
+    }
+    else if (!isIdle) return // a turn is running: only the pending mark above may act
+    else if (decision === 'cancel') await freshCall($, 'cancel')
+    else if (decision === 'expire') await freshCall($, 'expire')
+    else if (decision === 'request') {
+      if ((await freshCall($, 'request')) === undefined) return
+      try {
+        commandAskedAt = now
+        await $.prompt.submit({ text: FRESH_LINE })
+      } catch {
+        await freshCall($, 'cancel')
+      } finally {
+        if (commandAskedAt === now) commandAskedAt = undefined
+      }
+    } else if (decision === 'clear') {
+      // A turn or check-in may have started since the idle look above: look again, right before each step.
+      if (isBusyNow()) return
+      // The mark first: if the clear works but the mod reloads, the reloaded pane still sends the start, once.
+      if ((await freshCall($, 'begin')) === undefined) return
+      if (isBusyNow()) {
+        await freshCall($, 'abort') // the request and its note stay: the clear is tried again when the desk is idle
+        return
+      }
+      if (!(await runCommand($, 'clear'))) {
+        await freshCall($, 'finish') // nothing was cleared: nothing to start again
+        await freshCall($, 'expire') // and no new request for 2 hours: a refusal must not loop note, refusal, note
+        return
+      }
+      lastUserAt = await $.clock.now()
+      await startAgain($)
+    }
+  } catch {
+    // The next turn tries again.
+  } finally {
+    isFreshRunning = false
+  }
+}
+
 /** The check-in turn the panel started: the stashed digest rides along; once it went in, fingerprint and time are kept. */
 const handlePanelTick = async ($: Engine, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> => {
   const pending = pendingDigest
@@ -608,6 +738,8 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const tool = await digestTool($)
     if (tool === undefined) return next(e)
+    // Anything the user sent starts their quiet time over (and cancels a fresh start still waiting for its note).
+    if (tool === 'front_desk_digest' && isHumanPrompt(e.origin)) lastUserAt = await $.clock.now()
     // The check-in the panel started itself carries the digest it stashed.
     if (isPanelTick(e)) return handlePanelTick($, e, next)
     // The timer's own check-in is judged by the digest first; a tick the user typed (composer origin) is not.
@@ -625,6 +757,16 @@ export const register: Register = on => {
     // A dropped prompt, or a throw above, leaves every note queued.
     if (result.drop === undefined) await update($, paneNotes, queue => queue.slice(queued.length))
     return result
+  }).catch(($, e, next) => next(e))
+
+  // Whether a turn of the main conversation is running: the fresh start never clears under one.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) isTurnRunning = true
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) isTurnRunning = false
+    return next(e)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

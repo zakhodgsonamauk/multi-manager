@@ -120,7 +120,8 @@ for (const [role, patterns] of Object.entries(required)) {
     // 7000, up from 6000: the task-scoring rubric and the Fable rule (model routing, 2026-10-23).
     // 8000, up from 7500: cheaper-helper model line and the fresh-restart line (task 028).
     // 8500, up from 8000: the waiting bullet (task 048).
-    assert.ok(text.length < 8500, `${role}.md is ${text.length} characters`);
+    // 9000, up from 8500: the front desk's fresh-start lines (task 051).
+    assert.ok(text.length < 9000, `${role}.md is ${text.length} characters`);
   });
 }
 
@@ -263,4 +264,10 @@ test('check-in rules say to fetch the digest with a tool call, not that it is in
   const desk = tick.slice(tick.indexOf('## Front desk'));
   assert.doesNotMatch(desk, /body quoted verbatim/);
   assert.match(desk, /new_items[^\n]*short line[^\n]*mark_seen/);
+});
+
+test('the front desk briefing tells it to write the handover note and show the one restart line (task 051)', () => {
+  const desk = readFileSync(join(import.meta.dirname, '..', 'briefings/front-desk.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(desk, /`front_desk_note`/);
+  assert.ok(desk.includes('"Fresh start: my conversation had grown large, so I started over from the roster and my handover note."'));
 });

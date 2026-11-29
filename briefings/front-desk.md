@@ -28,6 +28,10 @@ Without a running project manager (see above), goals go straight to an architect
 - The pane starts a turn only for news: one line ("The Multi-Manager check-in is due: …"), no digest in it. Call `front_desk_digest` first, then act as the "Front desk" part of `commands/tick.md` says (read the file once). Nobody messages you about items: the pane finds new `signoff`, `question`, `blocked` ones in about a minute.
 - Reply in one or two short lines, or nothing when there is nothing for the user.
 
+## Fresh start
+- Asked for a fresh start: write your handover note with `front_desk_note` (what the user is mid-way through, what you promised that is not in the roster yet; under 2,000 characters), then stop.
+- A handover note in your start text means you were restarted: show the user one line, "Fresh start: my conversation had grown large, so I started over from the roster and my handover note."
+
 ## Status
 - Answer from `status` and `list_items`, without messaging architects. Their check-ins and the roster are enough.
 - Name stale architects (no check-in for 30 minutes). Stop an architect that has been idle longer than its project's idle stop time, and tell the user.

@@ -55,6 +55,7 @@ import { registerPauseTools } from './tools-pause.ts';
 import { registerMonitorTools } from './tools-monitor.ts';
 import { registerHealthTools } from './tools-health.ts';
 import { registerScorecardTools } from './tools-scorecard.ts';
+import { registerFreshStartTools, takeHandoverNote } from './tools-fresh-start.ts';
 import { registerVoiceTools } from './tools-voice.ts';
 import { registerRecoveryTools } from './tools-recovery.ts';
 import { registerTidyTools } from './tools-tidy.ts';
@@ -151,10 +152,15 @@ function startStatus(db: DatabaseSync): Omit<StatusSummary, 'waiting_for_user'> 
 }
 
 /** The start_front_desk answer: briefing, who you are, then the compact status (waiting items first). */
-export function frontDeskStartText(db: DatabaseSync, pluginRoot: string, desk: Session): string {
+export function frontDeskStartText(db: DatabaseSync, pluginRoot: string, desk: Session, nowMs: number = Date.now()): string {
+  // After a fresh start the previous front desk's handover note rides along, once (reading it marks it read).
+  const note = takeHandoverNote(db, nowMs);
   return [
     briefing(pluginRoot, 'front-desk').text,
     `## You are roster session #${desk.id} (${desk.name ?? FRONT_DESK_NAME})`,
+    ...(note === null ? [] : [`## Handover note from your previous conversation (this is a fresh start; show the user the one restart line from your briefing)
+
+${note}`]),
     '## Status (waiting items first)',
     // The start text leaves out waiting_for_user (a copy of needs_action for old readers): it would double the decisions and break the size goal.
     JSON.stringify(startStatus(db)),
@@ -672,6 +678,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
   registerMonitorTools(server, ctx);
   registerHealthTools(server, ctx);
   registerScorecardTools(server, ctx);
+  registerFreshStartTools(server, ctx);
   registerVoiceTools(server, ctx);
   registerRecoveryTools(server, ctx);
   registerTidyTools(server, ctx);
