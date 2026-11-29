@@ -18,7 +18,7 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- 051 Front desk fresh start: dev #887 (Sonnet, 4/4), tab mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start, branch `worktree-mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start`. Dispatched 2026-11-29 09:05.
+- 051 Front desk fresh start: dev #887 (Sonnet, 4/4), tab mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start, branch `worktree-mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start`. Dispatched 2026-11-29 09:05. Send-back round 1 (09:19).
 
 ## Merged
 - 049 Check-ins out of the chat, no message nudges to the front desk: `f9790c3` (2026-11-29, 2 rounds). Cause of overnight empty check-ins: sessions flapping in/out of the act-on list plus 4 dead sessions; fixed with action keys. Live look at the front desk tab still to do (after the pane reloads).
