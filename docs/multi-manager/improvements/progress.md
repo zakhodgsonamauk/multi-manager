@@ -12,3 +12,4 @@ Folder: `docs/multi-manager/improvements/` (workstream branch `main`). Task numb
 - 2026-11-28 22:40 Goal #136 received (session #870). User's words, verbatim: "go on all small plus \"live doing now line\"." Five suggestions: #1 lanes, #2 doing-now line, #3 acceptance criteria, #4 setup step, #6 cleanup.
 - 2026-11-28 22:45 Two Sonnet helpers mapped the pane/roster/hooks/monitor and the launcher/dev-copy/skills code. Notes: monitor ticks every 30 s (stall threshold 20 min); hooks.json has only SessionStart and Stop; pane is `hooks/register.tsx` + `hooks/roster-view.ts`; copies are never removed today; current leftovers are one `agent-*` copy and the unmerged `033-start-on-backup` copy.
 - 2026-11-28 23:00 Plan written: tasks 038-042, decisions logged. Raising the plan sign-off.
+- 2026-11-29 08:09 Plan sign-off #2385 answered by the user, verbatim: "yep go". Goal set to in-progress. Dispatching 038, 040, 041, 042.

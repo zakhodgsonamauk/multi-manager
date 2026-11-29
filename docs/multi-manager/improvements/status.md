@@ -4,8 +4,8 @@ Live handover for workstream `improvements`. A fresh architect resumes from this
 Updated: 2026-11-28 23:00
 
 ## Current goal
-Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: awaiting-signoff.
-Plan and testing approach signed off: not yet.
+Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: in-progress.
+Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 
 ## In flight
 - none
