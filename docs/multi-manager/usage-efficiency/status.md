@@ -43,5 +43,5 @@ Findings: `findings.md` in this folder.
 
 ## Next
 1. Live-check the 048 guard in a real session once tabs reload the plugin.
-2. Review 051 when it returns, then wrap-goal.
+2. Review 051 when it returns; on merge, message #888 (mm-multi-manager-improvements), whose 052 waits on it; no more pane edits until 052 merges. Then wrap-goal.
 3. After merge: write the first standing-rules short form for Nuclear Option and show it to the user; park sessions #863-866.

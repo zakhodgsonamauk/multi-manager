@@ -99,3 +99,6 @@ Two additive columns: `standing_rules_summary` and `standing_rules_summary_for` 
 - Decision: all decisions in the pane mod; the note goes into the roster (works for cluster front desks too); clear + re-run `/multi-manager:front-desk`. The kill-and-relaunch fallback in the signed-off plan is dropped: if clearing is refused, the developer raises blocked and nothing restarts the user's front desk process.
 - Alternatives: monitor-side kill and relaunch like the managers. Rejected: the front desk is the user's own tab; a wrong kill leaves them without one.
 - Who: the architect (narrows the signed-off plan, no new scope).
+
+## 2026-11-29 09:10 Pane order with improvements architect #888 (goal #143)
+#888's task 052 (pane collapse/show, hidden count, idle folding) edits hooks/register.tsx, hooks/roster-view.ts and src/roster/status.ts. Agreed: 052 dispatches only after 051 merges; I message mm-multi-manager-improvements when 051 merges; no further pane edits from this workstream until 052 merges.
