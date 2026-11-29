@@ -32,7 +32,7 @@ Findings: `findings.md` in this folder.
 - 030 Use only the C:\dev copy: `ff8a5c4` (2026-11-24). Two desktop shortcuts now point at C:\dev; a one-line warning appears when anything runs from another copy. Running sessions keep their copy until next start. A throwaway test cluster roster sits in the Dropbox copy's scratch-ignored folder (not moved).
 
 ## Queued (in order, goal #141; task files in docs/multi-manager/tasks/)
-- 051 Fresh start for a big, idle front desk. 049 merged; waits for #870's 045 (both edit hooks/register.tsx) unless #870 says go first.
+- 051 Fresh start for a big, idle front desk. 049 merged; held until #870's 045 merges (agreed 2026-11-29).
 
 ## Paused / parked
 - 031 Tool connections through a middle-man: DROPPED 2026-11-29 (user's go on #2392). Would save only about 1.4k tokens per call.
