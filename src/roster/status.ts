@@ -204,11 +204,15 @@ export function statusSummary(db: DatabaseSync, now: Date = new Date(), staleAft
   const kinds = (list: readonly string[]) => list.map((k) => `'${k}'`).join(', ');
   const needsAction = itemRows(db, `WHERE i.addressed_to = ? AND i.state = 'open' AND i.kind IN (${kinds(ACTION_KINDS)})`, [desk.id]);
   const all = listProjects(db);
-  const isShown = (project: Project): boolean => project.archived_at === null || shownWorkstreams(db, project).some((w) => w.architect !== undefined);
+  // An archived project stays shown while anything in it runs (an architect or its project manager), so it never drops out of both lists.
+  const isShown = (project: Project): boolean =>
+    project.archived_at === null ||
+    runningProjectManager(db, project.id) !== undefined ||
+    shownWorkstreams(db, project).some((w) => w.architect !== undefined);
   const hidden: StatusSummary['hidden'] = { projects: [], workstreams: [] };
   for (const project of all) {
     if (!isShown(project)) {
-      if (runningProjectManager(db, project.id) === undefined) hidden.projects.push({ name: project.name });
+      hidden.projects.push({ name: project.name });
       continue;
     }
     for (const w of listWorkstreams(db, project.name)) {

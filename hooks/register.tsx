@@ -818,7 +818,11 @@ export const register: Register = on => {
       return <Text dimColor>The Multi-Manager pane works in the front desk session only. Run /multi-manager:front-desk there.</Text>
     }
 
-    const view: PaneView | null = await read($, viewAtom)
+    const saved: PaneView | null = await read($, viewAtom)
+    // A view saved by an older pane survives a hooks reload and can lack newer fields: fill them so the render never throws.
+    const older = saved as Partial<PaneView> | null
+    const view: PaneView | null =
+      saved === null ? null : { ...saved, hidden: older?.hidden ?? { projects: [], workstreams: [] }, models: older?.models ?? null }
     const problem = await read($, unavailable)
     const confirm: PaneConfirm = await read($, confirmAtom)
     const sending = await read($, sendingItems)

@@ -216,3 +216,17 @@ test('an archived workstream with a running architect is not hidden', (t) => {
   assert.deepEqual(status.hidden.workstreams, []);
   assert.deepEqual(status.projects[0].workstreams.filter((w) => w.name === 'ui').map((w) => w.architect?.name), ['mm-shop-ui']);
 });
+
+test('an archived project with a running project manager stays shown, not hidden', (t) => {
+  const db = tempRoster(t);
+  const now = new Date('2026-11-29T09:00:00.000Z');
+  const desk = startFrontDesk(db, 'mm-front-desk', now);
+  const shop = addProject(db, { name: 'shop', folder: 'C:\\s', workstreams: [{ name: 'pm', branch: 'main' }] });
+  setProjectArchived(db, 'shop', true);
+  // A project manager can start in a hidden project; the project must not drop out of both lists.
+  registerSession(db, { role: 'project-manager', parentId: desk.id, projectId: shop.id, workstreamId: requireWorkstream(db, shop.id, 'pm').id, name: 'mm-shop-pm' }, now);
+
+  const status = statusSummary(db, now);
+  assert.deepEqual(status.hidden.projects, []);
+  assert.deepEqual(status.projects.map((p) => p.name), ['shop']);
+});
