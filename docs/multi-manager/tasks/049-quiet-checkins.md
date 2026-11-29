@@ -90,3 +90,11 @@ before editing; `release` when done.
 - Test summary lines.
 - The return report's finding on the overnight empty turns (fields, counts).
 - The exact one-line check-in text for three sample digests.
+
+## Send-back round 1 (2026-11-29)
+1. Nudge ladder burns through in about 30 s. `actionKey` (`src/roster/tools-health.ts`, near line 50) keeps the nudge count in the key (your decision 2, fine for due check-ins), but the front desk's 15 s early peek (`hooks/register.tsx`, `runCheckIn`/`maybeCheckIn` early path) acts on any fresh key: count 0 -> 1 gives `a<id>:nudge:1`, the next peek starts another turn at once, and both nudges land seconds apart, then the rung is `report`. Fix: the early path acts only on new item keys (sign-off, question, blocked: the `n*` keys); session keys (`a*:nudge|restart|report`) and refresh keys wait for the 10-minute due check-in. Test: simulated clock, a stuck session whose nudge count rises, a 15 s peek starts no turn; the next due check-in does.
+2. Briefings and tick.md still say the digest arrives in your context from the pane, but (your decision 1) the model fetches it. Reword `briefings/architect.md` (Check-ins), `briefings/project-manager.md` (step 2), `briefings/front-desk.md` ("Check-in turns") and the architect, project manager and front desk sections of `commands/tick.md` to "call `front_desk_digest` / `manager_digest` first". Pin it in `test/briefings.test.ts`.
+3. `commands/tick.md` front desk `new_items` line still says to show each new item verbatim (number, project, kind, body), which contradicts "one or two short lines, or nothing visible". Reword to a short summary for the user (the pane already shows the items); keep `mark_seen`.
+4. Pull in the latest main (`git merge main` in your copy): it clashes in `commands/tick.md` and `docs/multi-manager/decisions.md` (keep both sides of decisions.md). Main now has task 050 (parked sessions, `scope()`/`row()` in `tools-health.ts`) and task 044 (`record_outcome`). Re-run the digest tests after.
+5. `npm run typecheck:mod`: compare against a clean copy of main the same way (if main shows the same 334 environment errors, say so with the count; if not, fix yours).
+Noted, no change needed: a key that leaves the list on an early peek is not forgotten (acceptable); `idle_past_limit` not starting a turn is fine (the monitor acts on it).
