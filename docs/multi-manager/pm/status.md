@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29 08:08
 
-Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Goals #136, #139-#143 done. Running: architect #888 improvements (goal #145 for #144: user questions always in the side panel, plan first). Later with the user's go: re-measure from 2026-11-30. Rule: user decisions always as question items.
+Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Goals #136, #139-#143 done. Running: architect #888 improvements, goal #145 (053 merged 76c26b8), waiting to check the live panel after the front desk next restarts (#2445). Later with the user's go: re-measure from 2026-11-30. Rule: user decisions always as question items.
 
 ## Architects
 - #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
