@@ -4,7 +4,7 @@ Live handover for workstream `usage-efficiency`. A fresh architect resumes from 
 Updated: 2026-11-29 08:45
 
 ## Current goal
-Roster goal #141: build token-saving suggestions 1, 3, 4, 5, 6 from findings.md ("Re-measure after go-live") plus goal #139 (check-ins quiet in the chat, "parked" state). State: planning, sign-off next.
+Roster goal #141: build token-saving suggestions 1, 3, 4, 5, 6 from findings.md ("Re-measure after go-live") plus goal #139 (check-ins quiet in the chat, "parked" state). State: awaiting sign-off (item #2413).
 User's words, verbatim (#2392): "go on all - except 2. I'm hesitant about tool removal, i think it would be more beneficial to gate tools behind a middleman tool service - is that possible?"
 User's words, verbatim (goal #139): "we need additional requirements of the multi-manager:tick NOT showing in the chat and causing so much to scroll through"
 Order agreed with improvements architect #870 (decisions.md 2026-11-29): 047 and 048 now; 049 and 050 after #870's 039 merges; 051 after 049; #870's 045 after 049.
