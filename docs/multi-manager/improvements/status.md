@@ -10,10 +10,10 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: in-progress (signed off 2026-11-29, item #2410, "approve").
 
 ## In flight
-- 044 Outcome lines + two-failures pause: dev session #882, branch `worktree-mm-multi-manager-improvements-dev-044-outcomes`, round 1.
 - 046 Fast outside reviewer: dev session #883, branch `worktree-mm-multi-manager-improvements-dev-046-outside-review`, round 1.
 
 ## Merged
+- 044 Outcome record, real cost, two-failures pause: landed inside usage-efficiency's commit `eeeee26` (its commit swept up my staged squash; content checked identical to the branch) (2026-11-29).
 - 039 Live doing-now line + stuck reports say what a session was last doing: `be73b51` (2026-11-29), after send-back round 1. Merged beside task 048's sleep guard as a second PreToolUse entry.
 - 043 Launched tabs answer messages under their own name: `4b5a01f` (2026-11-29). Live check still owed: ListAgents on the first launch made by a roster connection started after this merge (running connections still hold the old code).
 - 038 Needs-you lanes + Updates digest line: `3a5ba59` + type fix `886b2fe` (2026-11-29). The live pane shows In review only after the front desk's roster connection restarts.
@@ -22,7 +22,7 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 045 (goal #140) Per-model scorecard (tool, pane, digest line): waits for 044 and 039.
+- 045 (goal #140) Per-model scorecard (tool, pane, digest line) + 044 follow-ups (no double counting, single-use override): waits for usage-efficiency's pane change (b).
 
 ## Paused / parked
 - none
