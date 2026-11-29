@@ -10,9 +10,9 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: in-progress (signed off 2026-11-29, item #2410, "approve").
 
 ## In flight
-- 046 Fast outside reviewer: dev session #883, branch `worktree-mm-multi-manager-improvements-dev-046-outside-review`, round 1.
 
 ## Merged
+- 046 Fast outside reviewer (3-minute limit, every task) + plan in larger pieces: `06df191` (2026-11-29). Needs the local Ollama program running; it is set to start with Windows but was not running on 2026-11-29.
 - 044 Outcome record, real cost, two-failures pause: landed inside usage-efficiency's commit `eeeee26` (its commit swept up my staged squash; content checked identical to the branch) (2026-11-29).
 - 039 Live doing-now line + stuck reports say what a session was last doing: `be73b51` (2026-11-29), after send-back round 1. Merged beside task 048's sleep guard as a second PreToolUse entry.
 - 043 Launched tabs answer messages under their own name: `4b5a01f` (2026-11-29). Live check still owed: ListAgents on the first launch made by a roster connection started after this merge (running connections still hold the old code).
