@@ -108,6 +108,23 @@ test('a tick with an empty or failing snapshot changes nothing', async (t) => {
   assert.equal(requireSession(db, dev.id).state, 'running');
 });
 
+test('the leftover-copy pass runs in a tick (after the other passes), and its error does not stop the tick', async (t) => {
+  const { db, dev } = setup(t);
+  const calls: string[] = [];
+  const ok = await runTick(db, { ...fakeDeps([base]), cleanup: () => (calls.push('cleanup'), { ran: true, decisions: [], notes: ['cleanup kept: x (why)'] }) });
+  assert.deepEqual(calls, ['cleanup']);
+  assert.deepEqual(ok.cleanup, ['cleanup kept: x (why)']);
+  const failing = await runTick(db, {
+    ...fakeDeps([base]),
+    cleanup: () => {
+      throw new Error('cleanup boom');
+    },
+  });
+  assert.deepEqual(failing.errors, ['cleanup boom']);
+  assert.equal(failing.sessions_checked, 2);
+  assert.equal(requireSession(db, dev.id).state, 'running');
+});
+
 test('startMonitor does nothing until active, and only one owner holds the lease', async (t) => {
   const { db } = setup(t);
   let active = false;

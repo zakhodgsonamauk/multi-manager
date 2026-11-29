@@ -43,3 +43,16 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Two failures = any two of sent back, restarted, abandoned on the same task. The roster says so in the reply and refuses a third restart until the user answers a question; the 3-round cap is replaced.
 - Messaging-name cause (to confirm in 043): launched tabs inherit the launching session's Claude Code identity variables (for example `CLAUDE_JOB_DIR` pointing at the PM's job), so `-n <name>` is lost.
 - Who: the architect.
+
+## 2026-11-29 — Cleanup details settled while building task 042
+- "Stopped for 60 minutes" uses the session's last check-in time (the roster stores no stop time). A session with the same name still running, or any running session whose folder is inside the copy, keeps the copy.
+- The copy must be its own git copy (its top folder is itself) and sit on `worktree-<name>`; anything else is kept. Roster has this seen in real data: older copies on branches like `mm/023-...`, so they are kept, not removed.
+- The monitor pass is wired through an optional `cleanup` dependency (set in `realMonitorDeps`), so existing tests never touch real folders.
+- The hourly slot is stored in a lazily created `cleanup_state` table; a dry run does not use it up.
+
+## 2026-11-29 — Review of task 042: stop time accepted as last check-in (task 042)
+
+- Context: the reviewer noted a developer quiet for hours and then stopped counts as "stopped for hours" at once.
+- Decision: accepted. The copy is still only removed when it is clean and adds nothing over its workstream branch, so no work can be lost; the 60 minutes only delays removal. A `stopped_at` column is not worth a schema change now.
+- Also: the return report's "Dropbox path" gap is wrong for the live roster (Multi-Manager's folder is `C:\dev\multi-manager`); only the multi-model-ai project points at Dropbox.
+- Who: the architect.

@@ -11,6 +11,7 @@ import { getSession, setClaudeSessionId, setSessionPid, type Session } from '../
 import { realActivityReaders, type ActivityReaders } from './activity.ts';
 import { planEnforcement, type Enforcement, type MonitoredSession } from './enforce.ts';
 import { addresseeFor, detectStuck, type StuckReport } from './health.ts';
+import { runCleanup, type CleanupReport } from './cleanup.ts';
 import { runLifecycle, type LifecycleReport } from './lifecycle.ts';
 import { snapshotProcesses, type ProcessInfo } from './processes.ts';
 
@@ -37,6 +38,8 @@ export interface MonitorDeps {
    * they stay pid-less.
    */
   findSessionPid?: (name: string, isLive: (pid: number) => boolean, within: string) => number | null;
+  /** Removes finished developer copies, at most hourly (runs after the lifecycle pass). Without it, that pass is skipped. */
+  cleanup?: (db: DatabaseSync, now: Date) => CleanupReport;
 }
 
 export function realMonitorDeps(): MonitorDeps {
@@ -45,6 +48,7 @@ export function realMonitorDeps(): MonitorDeps {
     kill: (pid) => runCommand(buildStopCommand(pid)),
     selfPid: process.pid,
     activity: realActivityReaders(),
+    cleanup: (db, now) => runCleanup(db, { now }),
     findSessionPid: (name, isLive, within) => findSessionPid(name, { isLive, within }),
     log: (message) => process.stderr.write(`[multi-manager monitor] ${message}\n`),
   };
@@ -262,6 +266,8 @@ export interface TickResult {
   autoClosed: number;
   /** Idle stops, resume-note requests, fresh restarts and restores of architects and project managers this pass. */
   lifecycle?: LifecycleReport;
+  /** One note per leftover-copy decision this pass (removed, or kept and why); empty when the pass was throttled. */
+  cleanup?: string[];
   errors: string[];
 }
 
@@ -341,6 +347,14 @@ export function runTick(db: DatabaseSync, deps: MonitorDeps): Promise<TickResult
         }
       }
     }
+    if (deps.cleanup !== undefined) {
+      try {
+        const report = deps.cleanup(db, now);
+        result.cleanup = report.notes;
+      } catch (error) {
+        result.errors.push(error instanceof Error ? error.message : String(error));
+      }
+    }
     return result;
   });
   chain = next.catch(() => undefined);
@@ -380,6 +394,7 @@ export function startMonitor(db: DatabaseSync, deps: MonitorDeps, intervalMs: nu
     for (const s of result.lifecycle?.idle_stopped ?? []) deps.log?.(`stopped idle ${s.name} (quiet ${s.quiet_minutes} min)`);
     for (const s of result.lifecycle?.refreshed ?? []) deps.log?.(`restarted ${s.name} fresh (context ${s.context_tokens} tokens)`);
     for (const s of result.lifecycle?.restored ?? []) deps.log?.(`brought back ${s.name} for a waiting item`);
+    for (const note of result.cleanup ?? []) deps.log?.(note);
     for (const s of result.stuck) deps.log?.(`session #${s.session_id} looks ${s.state}, quiet ${s.minutes_quiet} min; item #${s.item_id}`);
     return result;
   };
