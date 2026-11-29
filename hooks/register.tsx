@@ -18,6 +18,9 @@ import {
   ageText,
   bandLine,
   buildView,
+  digestLine,
+  reviewLine,
+  workLine,
   decideTick,
   digestContext,
   dueToasts,
@@ -67,6 +70,7 @@ const sendingItems = atom({ plugin: 'multi-manager', key: 'sendingItems' } as co
 const paneNotes = atom({ plugin: 'multi-manager', key: 'paneNotes' } as const, [])
 const recentAnswers = atom({ plugin: 'multi-manager', key: 'recentAnswers' } as const, [])
 const expandedInfo = atom({ plugin: 'multi-manager', key: 'expandedInfo' } as const, [])
+const isDigestOpen = atom({ plugin: 'multi-manager', key: 'isDigestOpen' } as const, false)
 const isRecentOpen = atom({ plugin: 'multi-manager', key: 'isRecentOpen' } as const, false)
 const lastCheck = atom({ plugin: 'multi-manager', key: 'lastCheck' } as const, null)
 const lastTick = atom({ plugin: 'multi-manager', key: 'lastTick' } as const, null)
@@ -640,6 +644,7 @@ export const register: Register = on => {
     const expanded = await read($, expandedInfo)
     const recent = pruneAnswered(await read($, recentAnswers), now)
     const isRecentShown = await read($, isRecentOpen)
+    const isDigestShown = await read($, isDigestOpen)
 
     const waiting = view.action.map(item => {
       const from = item.raisedBy === null ? '' : ` from ${item.raisedBy}${item.isRaiserStopped ? ' (stopped)' : ''}`
@@ -696,7 +701,7 @@ export const register: Register = on => {
       )
     })
 
-    const info = view.info.map(item => {
+    const infoRow = (item: PaneItem) => {
       const isOpen = expanded.includes(item.id)
       return (
         <Box key={`info-${item.id}`} flexDirection="column">
@@ -713,17 +718,25 @@ export const register: Register = on => {
           {isOpen && <Markdown key={`info-body-${item.id}`} text={quote(item.body)} />}
         </Box>
       )
-    })
+    }
+    const digestItems = view.info.filter(i => i.kind === 'info')
+    const info = digestItems.map(infoRow)
+    const ready = view.lanes.readyToMerge.map(infoRow)
     const isConfirmingClearAll = confirm?.kind === 'clear-info'
     const infoHeader = isConfirmingClearAll ? (
       <Box flexDirection="row" gap={1}>
-        <Text>Clear all {view.info.length}?</Text>
-        <Button key="info-clear-all-yes" label="Yes, clear all" variant="primary" onPress={() => void clearInfo($, view.info.map(i => i.id))} />
+        <Text>Clear all {digestItems.length}?</Text>
+        <Button key="info-clear-all-yes" label="Yes, clear all" variant="primary" onPress={() => void clearInfo($, digestItems.map(i => i.id))} />
         <Button key="info-clear-all-no" label="Cancel" onPress={cancel} />
       </Box>
     ) : (
       <Box flexDirection="row" gap={1}>
-        <Text bold>For information ({view.info.length})</Text>
+        <Button
+          key="digest-toggle"
+          label={`${isDigestShown ? '▾' : '▸'} ${digestLine(view.lanes.digest)}`}
+          plain
+          onPress={() => void update($, isDigestOpen, open => !open)}
+        />
         <Button key="info-clear-all" label="Clear all" dimColor onPress={() => void update($, confirmAtom, (): PaneConfirm => ({ kind: 'clear-info' }))} />
       </Box>
     )
@@ -884,10 +897,26 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {notice}
         {viewNotes}
-        {view.action.length > 0 && <Text bold>Needs your action ({view.action.length})</Text>}
+        {view.lanes.needsYou.length > 0 && <Text bold>Needs you ({view.lanes.needsYou.length})</Text>}
         {waiting}
-        {view.info.length > 0 && infoHeader}
-        {info}
+        {ready.length > 0 && <Text bold>Ready to merge ({ready.length})</Text>}
+        {ready}
+        {view.lanes.inReview.length > 0 && <Text bold>In review ({view.lanes.inReview.length})</Text>}
+        {view.lanes.inReview.map(r => (
+          <Text key={`review-${r.itemId}`} dimColor wrap="wrap">
+            {'  '}
+            {reviewLine(r)}
+          </Text>
+        ))}
+        {view.lanes.working.length > 0 && <Text bold>Working ({view.lanes.working.length})</Text>}
+        {view.lanes.working.map(w => (
+          <Text key={`working-${w.name}`} color={w.state === 'stuck' ? 'red' : undefined} dimColor={w.state !== 'stuck'} wrap="wrap">
+            {'  '}
+            {workLine(w)}
+          </Text>
+        ))}
+        {digestItems.length > 0 && infoHeader}
+        {isDigestShown && info}
         {view.waiting.length === 0 && <Text dimColor>Nothing waiting.</Text>}
         {recent.length > 0 && (
           <Button

@@ -338,7 +338,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'raise_item',
     {
       description:
-        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present).',
+        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present). An info item returns nudge null (collected in the front desk digest): send nothing.',
       inputSchema: {
         kind: z.enum(ITEM_KINDS),
         body: z.string().min(1).describe('The text of the item'),
@@ -349,6 +349,8 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     (a) =>
       guard(() => {
         const item = raiseItem(db, { kind: a.kind, body: a.body, goalId: a.goal_id, raisedBy: currentIdentity(ctx).sessionId, addressedTo: a.addressed_to });
+        // A note is collected in the front desk's digest: nobody is pinged for it.
+        if (item.kind === 'info') return { item, nudge: null, nudge_skipped: 'collected_in_digest', note: 'Collected in the front desk digest; no message needed.' };
         const reply: { item: typeof item; nudge: ReturnType<typeof nudge>; watcher_nudge?: ReturnType<typeof nudge> } = {
           item,
           nudge: nudge(ctx, item.addressed_to, item.id),

@@ -135,6 +135,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
                   recommended_action: 'none',
                   reason: '',
                   developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] },
+                  developer_sessions: [
+                    { session_id: 9, name: 'mm-shop-main-dev-001-cart', state: 'ok', status: 'busy', minutes_quiet: 1, review: { item_id: 40, minutes_waiting: 7 } },
+                  ],
                 },
               ]
             : [],
@@ -655,8 +658,8 @@ test('the pane shows the project manager and puts its architects one level deepe
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const pm = await ui.find({ type: 'Text', text: /project manager/ })
   expect(pm?.text).toContain('mm-shop-pm (project manager) — busy, model opus')
-  const managed = await ui.find({ type: 'Text', text: /mm-shop-ui/ })
-  const own = await ui.find({ type: 'Text', text: /mm-shop-main/ })
+  const managed = await ui.find({ type: 'Text', text: /\(branch feature\/ui\)|ui \(branch ui\)/ })
+  const own = await ui.find({ type: 'Text', text: /main \(branch main\): mm-shop-main/ })
   // Managed architects sit two spaces deeper than the one under the front desk.
   expect(managed?.text).toMatch(/^ {4}ui \(branch ui\): mm-shop-ui — busy/)
   expect(own?.text).toMatch(/^ {2}main \(branch main\): mm-shop-main — busy/)
@@ -694,8 +697,9 @@ test('the pane shows an action section first and a compact information section, 
   await startFrontDesk($, clock)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /^Needs your action/ }))?.text).toBe('Needs your action (2)')
-  expect((await ui.find({ type: 'Text', text: /^For information/ }))?.text).toBe('For information (3)')
+  expect((await ui.find({ type: 'Text', text: /^Needs you/ }))?.text).toBe('Needs you (2)')
+  expect((await ui.find({ type: 'Text', text: /^Ready to merge/ }))?.text).toBe('Ready to merge (2)')
+  expect((await ui.find({ type: 'Button', key: 'digest-toggle' }))?.props.label).toBe('▸ Updates (1): shop 1')
   expect(await ui.find({ type: 'Text', text: /^Waiting for you/ })).toBeUndefined()
   // Oldest action first: #12 (10:00) then #13 (10:04). Information newest first: 22, 21, 20.
   expect((await ui.find({ type: 'Button', key: 'info-toggle-22' }))?.props.label).toBe('▸ #22 done report · blog · mm-arch-blog · 2 min ago · Done: blog theme')
@@ -713,8 +717,8 @@ test('an empty section is not drawn; with nothing waiting one dim line says so',
   fake.install(on)
   await startFrontDesk($, clock)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /^Needs your action/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^For information/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Needs you/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'digest-toggle' })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /^Nothing waiting/ }))?.text).toBe('Nothing waiting.')
   await ui.unmount()
 })
@@ -727,6 +731,7 @@ test('Clear closes one information item at once; Clear all asks once, then close
   await startFrontDesk($, clock)
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'digest-toggle' })
   await ui.press({ key: 'info-clear-21' })
   expect(fake.toolCalls('close_item').map(c => c.args)).toEqual([{ item_id: 21 }])
   expect(fake.roster.sent).toEqual([])
@@ -738,7 +743,7 @@ test('Clear closes one information item at once; Clear all asks once, then close
   await ui.press({ key: 'info-clear-all' })
   await ui.press({ key: 'info-clear-all-yes' })
   await ui.unmount()
-  expect(fake.toolCalls('close_item').map(c => c.args)).toEqual([{ item_id: 21 }, { item_id: 22 }, { item_id: 21 }, { item_id: 20 }])
+  expect(fake.toolCalls('close_item').map(c => c.args)).toEqual([{ item_id: 21 }, { item_id: 21 }])
 })
 
 test('answer delivers both the raiser nudge and the project manager watcher nudge', async ($, on) => {
@@ -767,6 +772,7 @@ test('the front desk hears pane actions once, on its next turn, and the chat sho
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.input({ key: 'answer-12', text: 'go ahead' })
+  await ui.press({ key: 'digest-toggle' })
   await ui.press({ key: 'info-clear-21' })
   expect(fake.roster.logs).toEqual(['Answered #12 from the panel.', 'Cleared #21 from the panel.'])
 
@@ -839,17 +845,18 @@ test('the note stays queued when the prompt is dropped, when next throws, and fo
 test('Clear all carries on past a failed close, treats already-closed as cleared, and says how many failed', async ($, on) => {
   const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
   mock.env(on, {})
-  const fake = fakeRoster({ items: [SIGN_OFF, ...INFO_ITEMS] })
+  const second: Item = { id: 23, kind: 'info', body: 'another note', raised_by: 'mm-arch-shop', project: 'shop', created_at: '2026-10-21T10:02:00.000Z' }
+  const fake = fakeRoster({ items: [SIGN_OFF, ...INFO_ITEMS, second] })
   fake.install(on)
-  fake.roster.closeFail = { 22: 'Item #22 is not yours to close', 21: 'Item #21 is already closed' }
+  fake.roster.closeFail = { 23: 'Item #23 is not yours to close', 21: 'Item #21 is already closed' }
   await startFrontDesk($, clock)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'info-clear-all' })
   await ui.press({ key: 'info-clear-all-yes' })
   await ui.unmount()
-  expect(fake.toolCalls('close_item').map(c => c.args)).toEqual([{ item_id: 22 }, { item_id: 21 }, { item_id: 20 }])
-  expect(fake.roster.toasts).toContain('Could not clear 1 of 3: Item #22 is not yours to close')
-  expect(fake.roster.logs).toEqual(['Cleared #21 from the panel.', 'Cleared #20 from the panel.'])
+  expect(fake.toolCalls('close_item').map(c => c.args)).toEqual([{ item_id: 23 }, { item_id: 21 }])
+  expect(fake.roster.toasts).toContain('Could not clear 1 of 2: Item #23 is not yours to close')
+  expect(fake.roster.logs).toEqual(['Cleared #21 from the panel.'])
 })
 
 const TICK = { kind: 'scheduled-trigger' } as const
@@ -1507,4 +1514,52 @@ test('a check-in command that never resolves is taken as lost after 2 hours; a s
   fake.roster.digest = { ...TROUBLE, fingerprint: 'f9' }
   await due(clock, 30 * 60_000) // past 2 hours
   expect(tickCommand.runs).toHaveLength(2)
+})
+
+/** The pane's drawn Text and Button lines, top to bottom, as the person would read them. */
+const drawnLines = async (ui: Awaited<ReturnType<Engine['ui']['mount']>>): Promise<string[]> => {
+  const nodes = (await ui.findAll({})) as { type: string; text?: string; props: { label?: string } }[]
+  return nodes.filter(n => n.type === 'Text' || n.type === 'Button').map(n => (n.type === 'Button' ? `[${n.props.label ?? ''}]` : (n.text ?? '')))
+}
+
+test('the pane draws the four lanes in order, with the Updates digest line last of them', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [SIGN_OFF, QUESTION, ...INFO_ITEMS] })
+  fake.install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const lines = await drawnLines(ui)
+  console.log(`PANE RENDER\n${lines.map(l => `  | ${l}`).join('\n')}`)
+  const at = (re: RegExp) => lines.findIndex(l => re.test(l))
+  const order = [/^Needs you \(2\)/, /^Ready to merge \(2\)/, /^In review \(1\)/, /^Working \(2\)/, /^\[▸ Updates \(1\): shop 1\]/].map(at)
+  expect(order.every(i => i >= 0)).toBe(true)
+  expect([...order].sort((a, b) => a - b)).toEqual(order)
+  expect(lines.some(l => /mm-shop-main-dev-001-cart · mm-arch-shop, waiting 7 min/.test(l))).toBe(true)
+  expect(lines.some(l => /mm-arch-shop \(architect\) — busy/.test(l))).toBe(true)
+  expect(lines.some(l => /mm-shop-main-dev-001-cart \(developer\) — busy/.test(l))).toBe(true)
+  await ui.unmount()
+})
+
+test('empty lanes draw no header, and a roster without developer lines or roles still draws with a note', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [] })
+  fake.install(on)
+  // An older roster: no developer_sessions on team_health, though a developer exists.
+  fake.roster.healthOverride = {
+    paused: false,
+    sessions: [{ session_id: 2, name: 'mm-arch-shop', role: 'architect', state: 'ok', status: 'busy', minutes_quiet: 2, developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] } }],
+  }
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const lines = await drawnLines(ui)
+  expect(lines.some(l => /^Needs you/.test(l))).toBe(false)
+  expect(lines.some(l => /^Ready to merge/.test(l))).toBe(false)
+  expect(lines.some(l => /^In review/.test(l))).toBe(false)
+  expect(lines.some(l => /Updates/.test(l))).toBe(false)
+  expect(lines.some(l => /^Working \(1\)/.test(l))).toBe(true)
+  expect(lines.some(l => /developer lines/.test(l))).toBe(true)
+  expect(lines.some(l => /error|Roster unavailable/i.test(l))).toBe(false)
+  await ui.unmount()
 })

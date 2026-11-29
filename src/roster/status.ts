@@ -70,6 +70,8 @@ export interface ItemStatus {
   raised_by: string | null;
   /** Whether the raiser's session is still running: answering a stopped one reaches nobody. */
   raised_by_running: boolean;
+  /** The raiser's role (developer, architect, project-manager, front-desk), or null. The pane files done reports by it. */
+  raised_by_role: string | null;
   addressed_to: string | null;
   seen: boolean;
   created_at: string;
@@ -102,7 +104,7 @@ export interface StatusSummary {
 }
 
 const ITEM_SELECT = `SELECT i.id, i.kind, i.state, i.body, i.answer, i.goal_id, i.seen, i.created_at,
-    r.name AS raised_by, CASE WHEN r.state = 'running' THEN 1 ELSE 0 END AS raised_by_running, a.name AS addressed_to
+    r.name AS raised_by, r.role AS raised_by_role, CASE WHEN r.state = 'running' THEN 1 ELSE 0 END AS raised_by_running, a.name AS addressed_to
   FROM items i
   LEFT JOIN goals g ON g.id = i.goal_id
   LEFT JOIN workstreams w ON w.id = g.workstream_id

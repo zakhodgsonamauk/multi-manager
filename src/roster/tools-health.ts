@@ -86,9 +86,24 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         const withDevelopers = (s: Session) => {
           const devs = scope((d) => d.role === 'developer' && d.parent_id === s.id).map((d) => sessionHealth(db, d, readers, t));
           const names = (state: string) => devs.filter((d) => d.state === state).map((d) => d.name);
+          // One line per developer for the pane's In review and Working lanes; review is its oldest open done item.
+          const openDone = db.prepare("SELECT id, created_at FROM items WHERE raised_by = ? AND kind = 'done' AND state = 'open' ORDER BY id LIMIT 1");
+          const developer_sessions = devs.map((d) => {
+            const done = one<{ id: number; created_at: string }>(openDone.get(d.session_id));
+            const waited = done === undefined ? NaN : Math.floor((t - Date.parse(done.created_at)) / 60_000);
+            return {
+              session_id: d.session_id,
+              name: d.name,
+              state: d.state,
+              status: d.status,
+              minutes_quiet: d.minutes_quiet,
+              review: done === undefined ? null : { item_id: done.id, minutes_waiting: Number.isNaN(waited) ? null : Math.max(0, waited) },
+            };
+          });
           return {
             ...row(sessionHealth(db, s, readers, t)),
             developers: { total: devs.length, ok: names('ok').length, hung: names('hung'), stalled: names('stalled'), dead: names('dead') },
+            developer_sessions,
           };
         };
         if (caller.role === 'project-manager') {

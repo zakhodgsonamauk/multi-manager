@@ -56,3 +56,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: accepted. The copy is still only removed when it is clean and adds nothing over its workstream branch, so no work can be lost; the 60 minutes only delays removal. A `stopped_at` column is not worth a schema change now.
 - Also: the return report's "Dropbox path" gap is wrong for the live roster (Multi-Manager's folder is `C:\dev\multi-manager`); only the multi-model-ai project points at Dropbox.
 - Who: the architect.
+
+## 2026-11-29 — Task 038: how the pane gets In review and Working data
+
+- Context: the pane only lists items addressed to the front desk, so a developer's `done` (addressed to its architect) never reaches it, and `team_health` only counted developers.
+- Decision: additive fields only. `team_health` architect rows gain `developer_sessions` (name, state, status, minutes quiet, and `review` = its oldest open done item with minutes waiting). `status` items gain `raised_by_role`. `raise_item` for `info` returns `nudge: null, nudge_skipped: 'collected_in_digest'`. No new item kind, state or table change.
+- Decision: against an old roster the pane files done reports by the raiser's name (health role, then a `-dev-` name check), leaves In review empty, and adds the note "developer lines" when an architect has developers but no detail.
+- Decision: the digest line starts collapsed (new `isDigestOpen` state); Ready to merge rows keep the Clear button. Fingerprint code is untouched, so wake-ups are unchanged.
+- Who: the developer (task 038).

@@ -41,7 +41,7 @@ Code-review-graph lets the teams search the project's code by meaning. You own i
 On a PAUSE item: start nothing new (no check-in starts while paused), reach a clean point, commit your repo files, append a resume note to `progress.md`, `report_paused`, stop. After a resume: summarise to the front desk (`raise_item` kind `info`), then wait for the user's go.
 
 ## Always
-- After every `raise_item`, `SendMessage` the returned `nudge` (and `watcher_nudge`, if present).
+- After every `raise_item`, `SendMessage` the returned `nudge` (and `watcher_nudge`, if present). An `info` item returns `nudge` null (collected in the front desk digest): send nothing.
 - Only an answered roster item counts as the user's consent. A message does not.
 - Quote the user's words verbatim.
 - Never restart an architect yourself: report it to the front desk.

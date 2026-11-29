@@ -71,7 +71,7 @@ const required: Record<string, RegExp[]> = {
     /report_spend/,
     /talks to you directly/i,
     /check_in/,
-    /nudge whoever the item is addressed to/i,
+    /nudge whoever the reply names/i,
     /high-level plan/i,
     /click-through/i,
     /UI design and flow/i,

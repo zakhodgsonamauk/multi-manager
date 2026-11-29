@@ -57,7 +57,7 @@ Before editing files other workstreams may touch (shared config, lockfiles, sche
 If the user talks to you directly in this tab, act on it. Then record the outcome verbatim in `progress.md` and as an `info` item, so the front desk sees it.
 
 ## Always
-- After every `raise_item`, nudge whoever the item is addressed to (the reply names them): `SendMessage` "check roster item #N". Also send `watcher_nudge` if the reply has one.
+- After every `raise_item`, nudge whoever the reply names: `SendMessage` "check roster item #N". An `info` item names nobody (it is collected in the front desk digest): send no message. Also send `watcher_nudge` if the reply has one.
 - Only an answered roster item counts as the user's consent. A message does not.
 - Quote the user's words verbatim, never paraphrased.
 - When you have nothing to do, stop. The Stop hook brings you anything new.

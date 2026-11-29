@@ -69,6 +69,36 @@ export type PaneProject = {
   goals: PaneGoal[];
 };
 
+/** A developer task that has returned and waits for its architect's review. */
+export type PaneReviewLine = {
+  /** The developer's session name, e.g. mm-shop-main-dev-012-cart. */
+  task: string;
+  architect: string;
+  itemId: number;
+  minutesWaiting: number | null;
+};
+
+/** One running session in the Working lane. */
+export type PaneWorkLine = {
+  name: string;
+  role: 'project-manager' | 'architect' | 'developer';
+  state: PaneSessionState;
+  /** Room for the "doing now" text (task 039); null until the roster sends it. */
+  doingNow: string | null;
+};
+
+/** The front desk pane's four lanes plus the digest line for plain notes. An empty lane is not drawn. */
+export type PaneLanes = {
+  /** Open sign-offs, questions and blockers, oldest first. */
+  needsYou: PaneItem[];
+  /** Open done reports from architects and project managers. */
+  readyToMerge: PaneItem[];
+  inReview: PaneReviewLine[];
+  working: PaneWorkLine[];
+  /** Plain `info` items only: total and the count per project. */
+  digest: { total: number; byProject: { project: string; count: number }[] };
+};
+
 /** Everything the pane, band and status line draw, built from one round of roster calls. */
 export type PaneView = {
   projects: PaneProject[];
@@ -78,6 +108,7 @@ export type PaneView = {
   action: PaneItem[];
   /** Information-only items, newest first. */
   info: PaneItem[];
+  lanes: PaneLanes;
   isPaused: boolean;
   /** Plain lines for sessions over a process limit. */
   overLimits: string[];
@@ -142,6 +173,8 @@ declare module 'claude-code' {
       expandedInfo: number[];
       /** Whether the "Recently answered" list is open (collapsed by default). */
       isRecentOpen: boolean;
+      /** True while the Updates digest line is opened to show its notes. */
+      isDigestOpen: boolean;
       /** The last scheduled check-in the pane swallowed (nothing to act on), shown in the band; null once a check-in was let through. */
       lastCheck: { at: number; word: 'all quiet' | 'nothing new' | 'paused' } | null;
       /** The last check-in let through to the model: its digest fingerprint and time (ms). Empty fingerprint after a quiet check (the time stays); null when none yet. */

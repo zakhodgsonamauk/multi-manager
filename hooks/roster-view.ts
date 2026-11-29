@@ -1,7 +1,7 @@
 // Pure helpers for the front desk pane: turn the roster tools' JSON into what the pane draws,
 // the one-line summary, and which toasts are due. No `$` here, so the logic reads plainly.
 
-import type { PaneAnswered, PaneArchitect, PaneItem, PaneItemCategory, PaneNote, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
+import type { PaneAnswered, PaneArchitect, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
 
 // The roster tools' answers, as far as the pane reads them (src/roster/status.ts, tools-health.ts,
 // monitor/enforce.ts). Everything is optional-safe: a field the roster stops sending draws as unknown.
@@ -16,6 +16,8 @@ export type RosterItem = {
   /** Task 020 adds these to the roster; the pane reads them when present and works out its own when not. */
   category?: string
   project?: string
+  /** The raiser's role, sent by a roster from task 038 on; the pane works it out from names when absent. */
+  raised_by_role?: string | null
 }
 
 export type RosterStatus = {
@@ -46,6 +48,9 @@ export type RosterHealth = {
     state: 'ok' | 'hung' | 'stalled' | 'dead'
     status: 'busy' | 'idle' | 'unknown'
     minutes_quiet: number | null
+    role?: string
+    /** From task 038: one entry per developer, with the open done item it waits on. */
+    developer_sessions?: { session_id: number; name: string | null; state: string; status: string; minutes_quiet: number | null; review: { item_id: number; minutes_waiting: number | null } | null }[]
     developers?: { total: number; ok: number; hung: string[]; stalled: string[]; dead: string[] }
     /** A project manager's architects, nested (the front desk's view). */
     architects?: RosterHealth['sessions']
@@ -183,6 +188,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     ...list<RosterStatus['waiting_for_user'][number]>(status.for_information, 'information items', true),
   ]
   const raisedBy = new Map(named.map(i => [i.id, i.raised_by]))
+  const raiserRole = new Map(named.flatMap(i => (typeof i.raised_by_role === 'string' ? [[i.id, i.raised_by_role] as const] : [])))
   // An older roster sends no raised_by_running: count its raisers as running, as before.
   const stopped = new Set(named.filter(i => i.raised_by !== null && i.raised_by_running === false).map(i => i.id))
 
@@ -244,6 +250,54 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
   const action = waiting.filter(i => i.category === 'action').sort((a, b) => byAge(b, a) || a.id - b.id)
   const info = waiting.filter(i => i.category === 'info').sort((a, b) => byAge(a, b) || b.id - a.id)
 
+  // Lanes. A session's role comes from the item (roster 038+), else from the health list by name, else from its name.
+  const flatSessions = flatHealth(healthSessions)
+  const roleByName = new Map(flatSessions.flatMap(s => (typeof s.name === 'string' && typeof s.role === 'string' ? [[s.name, s.role] as const] : [])))
+  const roleOf = (item: PaneItem): string =>
+    raiserRole.get(item.id) ?? (item.raisedBy === null ? 'architect' : (roleByName.get(item.raisedBy) ?? (item.raisedBy.includes('-dev-') ? 'developer' : 'architect')))
+  const needsYou = action
+  const readyToMerge = waiting.filter(i => i.kind === 'done' && roleOf(i) !== 'developer').sort((a, b) => byAge(b, a) || a.id - b.id)
+  const digestItems = waiting.filter(i => i.kind === 'info')
+  const byProject = new Map<string, number>()
+  for (const i of digestItems) byProject.set(i.project ?? 'other', (byProject.get(i.project ?? 'other') ?? 0) + 1)
+
+  const inReview: PaneReviewLine[] = []
+  const working: PaneWorkLine[] = []
+  let isDeveloperDetailMissing = false
+  const visit = (s: RosterHealth['sessions'][number], architectName: string): void => {
+    for (const d of Array.isArray(s.developer_sessions) ? s.developer_sessions.filter(isRecord) : []) {
+      if (d.state !== 'dead') {
+        const label = typeof d.name === 'string' ? d.name : `session #${String(d.session_id)}`
+        working.push({ name: label, role: 'developer', state: sessionState({ ...s, ...d } as RosterHealth['sessions'][number]), doingNow: null })
+        if (isRecord(d.review)) inReview.push({ task: label, architect: architectName, itemId: num(d.review.item_id), minutesWaiting: numOrNull(d.review.minutes_waiting) })
+      }
+    }
+    if (!Array.isArray(s.developer_sessions) && s.developers !== undefined && num(s.developers.total) > 0) isDeveloperDetailMissing = true
+  }
+  for (const s of flatSessions) {
+    if (s.state === 'dead') continue
+    const name = typeof s.name === 'string' ? s.name : `session #${String(s.session_id)}`
+    const role = s.role === 'project-manager' ? 'project-manager' : s.role === 'architect' || s.architects === undefined ? 'architect' : 'project-manager'
+    if (s.role === 'developer') continue
+    working.push({ name, role, state: sessionState(s), doingNow: null })
+    visit(s, name)
+  }
+  // A developer's own done item also lands in In review when the roster (an item raised to the front desk) names it.
+  for (const i of waiting) {
+    if (i.kind === 'done' && roleOf(i) === 'developer' && !inReview.some(r => r.itemId === i.id)) {
+      inReview.push({ task: i.raisedBy ?? `item #${i.id}`, architect: 'front desk', itemId: i.id, minutesWaiting: i.minutesAgo })
+    }
+  }
+  inReview.sort((a, b) => (b.minutesWaiting ?? -1) - (a.minutesWaiting ?? -1) || a.itemId - b.itemId)
+  const lanes: PaneLanes = {
+    needsYou,
+    readyToMerge,
+    inReview,
+    working,
+    digest: { total: digestItems.length, byProject: [...byProject].map(([project, count]) => ({ project, count })).sort((a, b) => b.count - a.count || a.project.localeCompare(b.project)) },
+  }
+  if (isDeveloperDetailMissing) missing.push('developer lines (restart the roster to show In review and developers in Working)')
+
   const overLimits: string[] = []
   for (const r of resourceRows) {
     const who = typeof r.name === 'string' ? r.name : `session #${String(r.session_id)}`
@@ -261,7 +315,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
 
   const notes = [...(input.failures ?? [])]
   if (missing.length > 0) notes.push(`Some roster details did not load: ${missing.join(', ')}.`)
-  return { projects, waiting, action, info, isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+  return { projects, waiting, action, info, lanes, isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
 }
 
 /** Sign-offs, questions and blockers need the user; everything else is information. A category the roster sends wins. */
@@ -287,6 +341,23 @@ export function ageText(minutes: number | null): string {
   if (minutes < 120) return `${minutes} min ago`
   const hours = Math.floor(minutes / 60)
   return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`
+}
+
+/** "Updates (5): improvements 2, usage-efficiency 3". */
+export function digestLine(digest: PaneLanes['digest']): string {
+  const parts = digest.byProject.map(p => `${p.project} ${p.count}`)
+  return `Updates (${digest.total})${parts.length === 0 ? '' : `: ${parts.join(', ')}`}`
+}
+
+/** One In review line: task, architect, how long it has waited. */
+export function reviewLine(r: PaneReviewLine): string {
+  const waited = r.minutesWaiting === null ? '' : `, waiting ${ageText(r.minutesWaiting).replace(' ago', '')}`
+  return `${r.task} · ${r.architect}${waited}`
+}
+
+/** One Working line: name, role, state, then the "doing now" text when the roster sends it (task 039). */
+export function workLine(w: PaneWorkLine): string {
+  return `${w.name} (${w.role}) — ${w.state}${w.doingNow === null ? '' : ` · ${w.doingNow}`}`
 }
 
 /** The compact line for an information item: kind, project, raiser, age, then the first line of its body. */

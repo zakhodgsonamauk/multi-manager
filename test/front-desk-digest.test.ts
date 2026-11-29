@@ -42,7 +42,7 @@ function setup(t: TestContext) {
     return { text, digest: JSON.parse(text) as Digest };
   };
   const setStatus = (status: 'busy' | 'idle', minutesAgo: number) => files.set(100, { sessionId: 's100', status, statusUpdatedAt: NOW - minutesAgo * MIN });
-  return { db, desk, main, arch, ctx, call, setStatus };
+  return { db, desk, main, arch, ctx, call, setStatus, tools, project };
 }
 
 test('a quiet answer says quiet and is under 200 characters', async (t) => {
@@ -137,4 +137,20 @@ test('the front desk fingerprint changes after a nudge, so a stuck architect is 
   ctx.identity = { sessionId: desk.id, role: 'front-desk' };
   await tools.get('record_nudge')!({ session_id: arch.id });
   assert.notEqual((await call()).digest.fingerprint, first.fingerprint);
+});
+
+test('the pane lane data (team_health developer_sessions) does not change the fingerprint of the same items', async (t) => {
+  const { db, desk, main, arch, call, setStatus, tools, project } = setup(t);
+  setStatus('busy', 1);
+  const dev = registerSession(db, { role: 'developer', parentId: arch.id, projectId: project.id, workstreamId: main.id, name: 'mm-alpha-main-dev-001-x', pid: 101 }, new Date(NOW - 5 * MIN));
+  raiseItem(db, { kind: 'signoff', body: 'plan', addressedTo: desk.id }, new Date(NOW - 10 * MIN));
+  const done = raiseItem(db, { kind: 'done', body: 'built', raisedBy: dev.id, addressedTo: arch.id }, new Date(NOW - 8 * MIN));
+  const before = (await call()).digest.fingerprint;
+  // The front desk's team_health now lists each developer and the open done item it waits on.
+  const health = JSON.parse((await tools.get('team_health')!({})).content[0]!.text) as {
+    sessions: { developer_sessions: { name: string; review: { item_id: number; minutes_waiting: number } | null }[] }[];
+  };
+  const lines = health.sessions[0]!.developer_sessions;
+  assert.deepEqual(lines.map((d) => [d.name, d.review?.item_id, d.review?.minutes_waiting]), [['mm-alpha-main-dev-001-x', done.id, 8]]);
+  assert.equal((await call()).digest.fingerprint, before);
 });

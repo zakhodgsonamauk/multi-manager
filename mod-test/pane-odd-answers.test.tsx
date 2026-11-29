@@ -41,6 +41,7 @@ const GOOD_HEALTH = {
       status: 'busy',
       minutes_quiet: 2,
       developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] },
+      developer_sessions: [{ session_id: 9, name: 'mm-shop-main-dev-001-cart', state: 'ok', status: 'busy', minutes_quiet: 1, review: null }],
     },
   ],
 }

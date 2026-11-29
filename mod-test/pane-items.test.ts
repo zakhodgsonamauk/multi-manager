@@ -144,3 +144,89 @@ test('the band names the last swallowed check, beside or in place of the usual l
   expect(bandLine(null, null)).toBeUndefined()
   expect(bandLine(null, { at, word: 'nothing new' })).toBe('MM: Last check 09:40 — nothing new')
 })
+
+// Task 038: the four lanes and the digest line.
+const sess = (id: number, name: string, role: string, extra: Record<string, unknown> = {}) => ({
+  session_id: id, name, role, state: 'ok', status: 'busy', minutes_quiet: 1, ...extra,
+})
+const LANE_HEALTH = {
+  paused: false,
+  sessions: [
+    sess(1, 'mm-shop-pm', 'project-manager', {
+      architects: [
+        sess(2, 'mm-shop-main', 'architect', {
+          developers: { total: 2, ok: 2, hung: [], stalled: [], dead: [] },
+          developer_sessions: [
+            sess(3, 'mm-shop-main-dev-001-cart', 'developer', { review: { item_id: 40, minutes_waiting: 12 } }),
+            sess(4, 'mm-shop-main-dev-002-pay', 'developer', { status: 'idle', review: null }),
+            sess(5, 'mm-shop-main-dev-000-old', 'developer', { state: 'dead', review: null }),
+          ],
+        }),
+      ],
+    }),
+    sess(6, 'mm-blog-main', 'architect', { state: 'stalled', developers: { total: 0, ok: 0, hung: [], stalled: [], dead: [] } }),
+    sess(7, 'mm-gone', 'architect', { state: 'dead' }),
+  ],
+}
+const LANE_STATUS = {
+  waiting_for_user: [],
+  for_information: [
+    { ...item(21, 'done', 30), raised_by: 'mm-shop-main', raised_by_role: 'architect', project: 'shop' },
+    { ...item(22, 'done', 20), raised_by: 'mm-shop-main-dev-001-cart', raised_by_role: 'developer', project: 'shop' },
+    { ...item(23, 'info', 10), raised_by: 'mm-shop-main', raised_by_role: 'architect', project: 'shop' },
+    { ...item(24, 'info', 9), raised_by: 'mm-shop-main', raised_by_role: 'architect', project: 'shop' },
+    { ...item(25, 'info', 8), raised_by: 'mm-blog-main', raised_by_role: 'architect', project: 'blog' },
+  ],
+  projects: [{ name: 'shop', spend_today_usd: 0, daily_budget_usd: null, workstreams: [], active_goals: [] }],
+}
+
+test('lanes: signoff/question/blocked need you, architect done is ready to merge, developer done is in review, info is only the digest', () => {
+  const items = [
+    item(10, 'signoff', 50),
+    item(11, 'question', 40),
+    item(12, 'blocked', 45),
+    item(21, 'done', 30),
+    item(22, 'done', 20),
+    item(23, 'info', 10),
+    item(24, 'info', 9),
+    item(25, 'info', 8, { project: 'blog' }),
+  ]
+  const view = buildView({ status: LANE_STATUS, health: LANE_HEALTH, items }, NOW)
+  expect(view.lanes.needsYou.map(i => i.id)).toEqual([10, 12, 11])
+  expect(view.lanes.readyToMerge.map(i => i.id)).toEqual([21])
+  // Developer done 22 is raised to the front desk here, so it lands in In review too, after the architect's own line (12 min) — oldest first.
+  expect(view.lanes.inReview.map(r => r.itemId)).toEqual([22, 40])
+  expect(view.lanes.digest).toEqual({ total: 3, byProject: [{ project: 'shop', count: 2 }, { project: 'blog', count: 1 }] })
+})
+
+test('lanes: In review reads the developer lines and shows task, architect and wait', () => {
+  const view = buildView({ status: LANE_STATUS, health: LANE_HEALTH, items: [] }, NOW)
+  expect(view.lanes.inReview).toEqual([{ task: 'mm-shop-main-dev-001-cart', architect: 'mm-shop-main', itemId: 40, minutesWaiting: 12 }])
+  expect(view.notes).toEqual([])
+})
+
+test('lanes: Working lists each running session once with its state; dead ones are left out', () => {
+  const view = buildView({ status: LANE_STATUS, health: LANE_HEALTH, items: [] }, NOW)
+  expect(view.lanes.working.map(w => [w.name, w.role, w.state, w.doingNow])).toEqual([
+    ['mm-shop-pm', 'project-manager', 'busy', null],
+    ['mm-shop-main', 'architect', 'busy', null],
+    ['mm-shop-main-dev-001-cart', 'developer', 'busy', null],
+    ['mm-shop-main-dev-002-pay', 'developer', 'idle', null],
+    ['mm-blog-main', 'architect', 'stuck', null],
+  ])
+})
+
+test('lanes: with nothing in them every lane is empty and the digest is zero', () => {
+  const view = buildView({ status: { waiting_for_user: [], projects: [] }, health: { paused: false, sessions: [] }, items: [] }, NOW)
+  expect(view.lanes).toEqual({ needsYou: [], readyToMerge: [], inReview: [], working: [], digest: { total: 0, byProject: [] } })
+})
+
+test('lanes: an old roster without role or developer lines still files by name and says what is missing', () => {
+  const health = { paused: false, sessions: [sess(2, 'mm-shop-main', 'architect', { developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] } })] }
+  const status = { waiting_for_user: [{ ...item(21, 'done', 5), raised_by: 'mm-shop-main', raised_by_running: true }], projects: [] }
+  const view = buildView({ status, health, items: [item(21, 'done', 5)] }, NOW)
+  expect(view.lanes.readyToMerge.map(i => i.id)).toEqual([21])
+  expect(view.lanes.inReview).toEqual([])
+  expect(view.lanes.working.map(w => w.name)).toEqual(['mm-shop-main'])
+  expect(view.notes.join(' ')).toContain('developer lines')
+})
