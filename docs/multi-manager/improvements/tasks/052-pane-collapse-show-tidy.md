@@ -46,7 +46,8 @@ What the live pane showed at 09:07 (front desk screenshot):
 ## Files expected to change
 - `src/roster/status.ts` (additive `hidden` field), its tool description if it lists the answer's fields.
 - `hooks/roster-view.ts` (view model: hidden list, folding helpers, Working lane rule, note text), `hooks/register.tsx` (render, toggles, Show buttons, pane settings).
-- The pane's state contract, if new pane settings must be declared there (task 045 had to add its Models settings; see commit `35a91fb`).
+- The pane's state contract, `types/index.d.ts`: declare every new pane setting (atom) there, as task 045 did for `isModelsOpen`/`modelsBand` (commit `35a91fb`). Pane settings live beside `isDigestOpen` in `hooks/register.tsx` (around line 85).
+- Note: usage-efficiency task 051 (`277a5e5`) just added fresh-start code to `register.tsx` (`maybeFreshStart`, prompt/turn tracking) and `roster-view.ts` (`decideFreshStart`, `readFreshState`, `isHumanPrompt`). Leave it untouched.
 - Tests named above.
 `claim` `hooks/register.tsx`, `hooks/roster-view.ts` and `src/roster/status.ts` before editing; `release` when done.
 
@@ -64,3 +65,19 @@ What the live pane showed at 09:07 (front desk screenshot):
 ## Evidence required
 - Test summary lines.
 - Text renders of the pane from the 09:07 test data at 48 and 70 columns, before and after, with row counts, which you looked at. If you can render an image of the pane headlessly, attach it and say you opened it.
+
+## Details settled before dispatch (gap check, 2026-11-29)
+These override any looser wording above.
+1. **Pane settings.** Two new atoms beside `isDigestOpen` in `hooks/register.tsx`, declared in `types/index.d.ts` like `isModelsOpen`:
+   - `projectFold`: `Record<string, boolean>` keyed by project name; `true` = folded, `false` = open; a missing key means "use the default" (folded when idle, open when anything runs). Pressing the heading writes the opposite of what is shown now. Criterion 1 tests the missing-key default; criterion 2 tests that a saved value wins over the default on the next refresh.
+   - `openFolds`: `string[]` of open sub-folds, keys `idle:<project>`, `goals:<project>`, and `hidden`. All are folded by default.
+2. **"Idle" and "running".** A workstream is idle when it has no architect (`architect === null`). A project is idle when it has no project manager and no architect. "Running" counts project manager plus architects.
+3. **Working lane rule.** Working lists every developer (as today), plus a project manager or architect only when its state is `busy` or `stuck`. A manager whose state is `idle` or `no news` is left out of Working and appears only under Projects. A busy manager is in both places on purpose: Working is "what is happening now", Projects is the map. Criterion 8 reads that way: an idle project manager and an idle architect appear once each.
+4. **Folded project line text.** `▸ <name> · today <money(spendTodayUsd)>[ of <budget>] · <R> running, <G> goal(s)`. Both numbers come from the view: R = project manager + architects, G = `project.goals.length`. A zero part is left out, and when both are zero the line says "idle". Open projects keep today's heading with `▾` in front.
+5. **Idle line text.** `▸ Idle (<N>): <names joined by ", ">`, cut with `oneLine` to the width budget below. Opened (`▾`), it shows today's per-workstream lines with Hide.
+6. **Width budgets.** Test widths are 48 and 70 columns, rendered through the mod test runner's text render (the same way the existing pane tests render, e.g. in `mod-test/front-desk-pane.test.tsx`). If the runner cannot set a width, render as it does and cut each line with a fixed budget of `width − 2 (indent) − button label length − 4`, computed by a pure helper in `roster-view.ts` so the 48/70 checks run against that helper. A line with a button uses `wrap="truncate-end"` on its text.
+7. **Notes.** Only the developer-detail case changes text: `Front desk's roster connection is older than the pane: restart the front desk to see developers and In review.` Every other "Some roster details did not load: …" note stays exactly as it is, along with its existing tests in `mod-test/pane-odd-answers.test.tsx`. When the developer-detail note is the only missing part, it replaces the "Some roster details…" line instead of joining it.
+8. **Test files.** Put the new pane tests in one new file, `mod-test/pane-collapse.test.tsx`. Criteria 5 and 10 (older or odd roster answers) go in `mod-test/pane-odd-answers.test.tsx` beside the existing ones. Pure helpers are tested in `mod-test/pane-items.test.ts`.
+9. **Status tool description.** The `status` tool is registered in `src/roster/tools.ts` (around line 516). Add one clause about `hidden` to its description if that description lists the answer's fields; otherwise leave it.
+10. **Hidden scope.** `hidden.projects` lists archived projects with nothing running. `hidden.workstreams` lists archived, idle workstreams of projects that are not themselves hidden. An archived project's workstreams are not listed separately: Show on the project brings it back, with its workstreams as they were. Add one test line for this in `test/status.test.ts`.
+11. **Base.** Build on `main` at or after `277a5e5`, which already has 045's state-contract change (`35a91fb`) and 051.
