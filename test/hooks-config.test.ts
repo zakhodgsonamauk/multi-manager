@@ -39,3 +39,16 @@ test('PreToolUse runs the sleep guard on Bash and PowerShell with a short timeou
   assert.ok(entry.hooks[0].timeout <= 5);
   assert.ok(existsSync(join(root, 'scripts', 'sleep-guard-hook.ts')));
 });
+
+test('PreToolUse runs the activity script as an async node command with a short timeout', () => {
+  const config = JSON.parse(readFileSync(join(root, 'hooks', 'hooks.json'), 'utf8')) as {
+    hooks: Record<string, { hooks: Record<string, unknown>[] }[]>;
+  };
+  const activity = config.hooks.PreToolUse.find((e) => JSON.stringify(e.hooks).includes('activity-hook.ts'));
+  assert.ok(activity !== undefined, 'activity hook entry present');
+  assert.equal((activity as { matcher?: string }).matcher, undefined, 'runs for every tool');
+  assert.deepEqual(activity.hooks, [
+    { type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/activity-hook.ts'], timeout: 10, async: true },
+  ]);
+  assert.ok(existsSync(join(root, 'scripts', 'activity-hook.ts')));
+});

@@ -25,7 +25,7 @@ export interface ActivityReaders {
 
 export interface Activity {
   status: ClaudeStatus;
-  /** max(transcript mtime, statusUpdatedAt, roster check-in), in ms. */
+  /** max(transcript mtime, statusUpdatedAt, roster check-in, latest recorded action), in ms. */
   last_activity_ms: number;
   claude_session_id: string | null;
   transcript: string | null;
@@ -89,13 +89,14 @@ function field<T>(value: unknown, key: string, type: 'string' | 'number'): T | n
 }
 
 /** Pure given its readers. rosterMs is the session's last roster check-in (or registration) time. */
-export function readActivity(pid: number | null, rosterMs: number, readers: ActivityReaders): Activity {
+/** actionMs is the time of the session's latest recorded action (session_activity), one more activity time. */
+export function readActivity(pid: number | null, rosterMs: number, readers: ActivityReaders, actionMs: number | null = null): Activity {
   const file = pid === null ? null : readers.readSessionFile(pid);
   const raw = field<string>(file, 'status', 'string');
   const status: ClaudeStatus = raw === 'busy' || raw === 'idle' ? raw : 'unknown';
   const sessionId = field<string>(file, 'sessionId', 'string');
   const transcript = sessionId === null ? null : readers.findTranscript(sessionId);
-  const times = [rosterMs, field<number>(file, 'statusUpdatedAt', 'number'), transcript === null ? null : readers.mtimeMs(transcript)];
+  const times = [rosterMs, field<number>(file, 'statusUpdatedAt', 'number'), transcript === null ? null : readers.mtimeMs(transcript), actionMs];
   const last = Math.max(...times.filter((t): t is number => t !== null && Number.isFinite(t)));
   const info = transcript === null ? null : (readers.transcriptInfo?.(transcript) ?? null);
   return { status, last_activity_ms: last, claude_session_id: sessionId, transcript, context_tokens: info?.contextTokens ?? null, own_activity_ms: info?.lastOwnActivityMs ?? null };

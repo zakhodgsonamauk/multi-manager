@@ -1562,3 +1562,27 @@ test('empty lanes draw no header, and a roster without developer lines or roles 
   expect(lines.some(l => /error|Roster unavailable/i.test(l))).toBe(false)
   await ui.unmount()
 })
+
+test('the Working lane draws each session with what it is doing and how long ago', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [] })
+  fake.install(on)
+  fake.roster.healthOverride = {
+    paused: false,
+    sessions: [
+      {
+        session_id: 2, name: 'mm-arch-shop', role: 'architect', state: 'ok', status: 'busy', minutes_quiet: 2,
+        doing_now: { action: 'waiting on a helper agent', minutes_ago: 5 },
+        developers: { total: 1, ok: 1, hung: [], stalled: [], dead: [] },
+        developer_sessions: [{ session_id: 9, name: 'mm-shop-main-dev-001-cart', state: 'ok', status: 'busy', minutes_quiet: 1, doing_now: { action: 'editing hooks/register.tsx', minutes_ago: 0 }, review: null }],
+      },
+    ],
+  }
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const lines = await drawnLines(ui)
+  expect(lines.some(l => l.trim() === 'mm-arch-shop (architect) — waiting on a helper agent, 5 min ago')).toBe(true)
+  expect(lines.some(l => l.trim() === 'mm-shop-main-dev-001-cart (developer) — editing hooks/register.tsx, just now')).toBe(true)
+  await ui.unmount()
+})

@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { bandLine, buildView, decideTick, infoLine, isScheduledTick, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { bandLine, buildView, decideTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -229,4 +229,28 @@ test('lanes: an old roster without role or developer lines still files by name a
   expect(view.lanes.inReview).toEqual([])
   expect(view.lanes.working.map(w => w.name)).toEqual(['mm-shop-main'])
   expect(view.notes.join(' ')).toContain('developer lines')
+})
+
+test('lanes: Working shows what each session is doing and how long ago; no action recorded reads as the state', () => {
+  const health = {
+    paused: false,
+    sessions: [
+      sess(2, 'mm-shop-main', 'architect', {
+        doing_now: { action: 'running tests', minutes_ago: 0 },
+        developers: { total: 2, ok: 2, hung: [], stalled: [], dead: [] },
+        developer_sessions: [
+          sess(3, 'mm-shop-main-dev-001-cart', 'developer', { doing_now: { action: 'editing src/a.ts', minutes_ago: 3 }, review: null }),
+          sess(4, 'mm-shop-main-dev-002-pay', 'developer', { doing_now: { action: 'idle', minutes_ago: 130 }, review: null }),
+          sess(5, 'mm-shop-main-dev-003-new', 'developer', { review: null }),
+        ],
+      }),
+    ],
+  }
+  const view = buildView({ status: LANE_STATUS, health, items: [] }, NOW)
+  expect(view.lanes.working.map(workLine)).toEqual([
+    'mm-shop-main (architect) — running tests, just now',
+    'mm-shop-main-dev-001-cart (developer) — editing src/a.ts, 3 min ago',
+    'mm-shop-main-dev-002-pay (developer) — idle, 2 h ago',
+    'mm-shop-main-dev-003-new (developer) — busy',
+  ])
 })

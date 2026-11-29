@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { iso, many, one } from '../roster/db.ts';
+import { lastSeenText, readAction, type SessionAction } from '../roster/activity-log.ts';
 import { raiseItem } from '../roster/items.ts';
 import { getStallMinutes } from '../roster/limits.ts';
 import { isPaused } from '../roster/pause.ts';
@@ -112,6 +113,10 @@ export interface SessionHealth extends HealthAssessment {
   role: HealthRole;
   status: ClaudeStatus;
   last_activity_ms: number;
+  /** The latest recorded action and how long ago, or null (none recorded, or an older roster). */
+  doing_now: { action: string; minutes_ago: number } | null;
+  /** Same, with its time in ms; used for the stuck report. */
+  last_action: SessionAction | null;
 }
 
 function hasUnfinishedWork(db: DatabaseSync, session: Session): boolean {
@@ -135,11 +140,20 @@ function rosterMs(session: Session): number {
   return Number.isFinite(at) ? at : 0;
 }
 
+function safeReadAction(db: DatabaseSync, sessionId: number): SessionAction | undefined {
+  try {
+    return readAction(db, sessionId);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Health of one architect or developer session (running, or stopped by death detection). */
 export function sessionHealth(db: DatabaseSync, session: Session, readers: ActivityReaders, now: number): SessionHealth {
   if (session.role === 'front-desk') throw new Error('The front desk has no health check');
   const alive = session.state === 'running';
-  const activity = readActivity(alive ? session.pid : null, rosterMs(session), readers);
+  const action = safeReadAction(db, session.id);
+  const activity = readActivity(alive ? session.pid : null, rosterMs(session), readers, action?.atMs ?? null);
   const assessment = assessHealth({
     role: session.role,
     alive,
@@ -158,6 +172,8 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
     ...assessment,
     status: alive ? activity.status : 'unknown',
     last_activity_ms: activity.last_activity_ms,
+    doing_now: action === undefined ? null : { action: action.action, minutes_ago: Math.max(0, Math.floor((now - action.atMs) / 60_000)) },
+    last_action: action ?? null,
   };
 }
 
@@ -237,11 +253,12 @@ export function detectStuck(db: DatabaseSync, readers: ActivityReaders, now: Dat
     if (isPaused(db, session.project_id)) continue;
     const episode = one<{ reported_at: number }>(db.prepare('SELECT reported_at FROM health_episodes WHERE session_id = ?').get(session.id));
     if (episode !== undefined && health.last_activity_ms <= episode.reported_at + ACTIVITY_GRACE_MS) continue;
+    const seen = lastSeenText(health.last_action ?? undefined, now.getTime());
     const item = raiseItem(
       db,
       {
         kind: 'blocked',
-        body: `${health.name} looks stuck: ${health.reason}, quiet ${health.minutes_quiet} min`,
+        body: `${health.name} looks stuck: ${health.reason}, quiet ${health.minutes_quiet} min${seen === null ? '' : `, ${seen}`}`,
         raisedBy: session.id,
         addressedTo: addressee(db, session, now),
       },

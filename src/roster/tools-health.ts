@@ -31,11 +31,14 @@ function me(ctx: ToolContext): Session {
 const REFRESH_MESSAGE =
   'Your conversation is big, so you will be restarted fresh. Write your resume note to progress.md (where you stopped, what is in flight, next step), update status.md, then call resume_note_written and stop.';
 
-type HealthRow =Pick<SessionHealth, 'session_id' | 'name' | 'role' | 'state' | 'status' | 'minutes_quiet' | 'nudges' | 'recommended_action' | 'reason'>;
+type HealthRow = Pick<SessionHealth, 'session_id' | 'name' | 'role' | 'state' | 'status' | 'minutes_quiet' | 'nudges' | 'recommended_action' | 'reason'> & {
+  doing_now?: { action: string; minutes_ago: number };
+};
 
 function row(h: SessionHealth): HealthRow {
   const { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason } = h;
-  return { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason };
+  // doing_now is additive: left out when nothing was recorded, so an older pane sees the old shape.
+  return { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason, ...(h.doing_now === null ? {} : { doing_now: h.doing_now }) };
 }
 
 export interface HealthToolOptions {
@@ -97,6 +100,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
               state: d.state,
               status: d.status,
               minutes_quiet: d.minutes_quiet,
+              ...(d.doing_now === null ? {} : { doing_now: d.doing_now }),
               review: done === undefined ? null : { item_id: done.id, minutes_waiting: Number.isNaN(waited) ? null : Math.max(0, waited) },
             };
           });

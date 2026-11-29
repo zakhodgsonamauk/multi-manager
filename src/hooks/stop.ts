@@ -1,4 +1,5 @@
 import { openRoster, resolveDbPath, type Env } from '../roster/db.ts';
+import { writeAction } from '../roster/activity-log.ts';
 import { formatItem, markSeen, unseenItemsFor } from '../roster/items.ts';
 import { checkIn, getSession } from '../roster/sessions.ts';
 import { sessionIdFromEnv } from './common.ts';
@@ -17,7 +18,14 @@ export function runStopHook(env: Env, now: Date = new Date()): StopOutput | null
     if (getSession(db, sessionId) === undefined) return null;
     checkIn(db, sessionId, now);
     const unseen = unseenItemsFor(db, sessionId);
-    if (unseen.length === 0) return null;
+    if (unseen.length === 0) {
+      try {
+        writeAction(db, sessionId, 'idle', now);
+      } catch {
+        /* the doing-now line is best effort */
+      }
+      return null;
+    }
     markSeen(db, unseen.map((item) => item.id));
     return {
       decision: 'block',

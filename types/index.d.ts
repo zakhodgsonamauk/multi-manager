@@ -83,7 +83,7 @@ export type PaneWorkLine = {
   name: string;
   role: 'project-manager' | 'architect' | 'developer';
   state: PaneSessionState;
-  /** Room for the "doing now" text (task 039); null until the roster sends it. */
+  /** "<action>, <age>" from the roster's doing_now (task 039); null until the roster sends it. */
   doingNow: string | null;
 };
 

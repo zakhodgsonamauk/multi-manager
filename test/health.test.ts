@@ -11,6 +11,7 @@ import { findTranscriptIn, readActivity, realActivityReaders, type ActivityReade
 import { ACTIVITY_GRACE_MS, RESTART_LINE, assessHealth, detectStuck, type HealthInput } from '../src/monitor/health.ts';
 import { detectDeaths, runTick, type MonitorDeps } from '../src/monitor/monitor.ts';
 import type { ProcessInfo } from '../src/monitor/processes.ts';
+import { writeAction } from '../src/roster/activity-log.ts';
 import { createGoal, updateGoal } from '../src/roster/goals.ts';
 import { listItems, raiseItem } from '../src/roster/items.ts';
 import { DEFAULT_STALL_MINUTES, getStallMinutes, setLimits } from '../src/roster/limits.ts';
@@ -357,4 +358,28 @@ test('team_health nests architects under their project manager for the front des
   // Architect: unchanged, its own developers only.
   as(arch.id);
   assert.deepEqual((await call('team_health')).sessions.map((s: { session_id: number }) => s.session_id), [dev.id]);
+});
+
+test('recorded action time counts as activity: recent action means not quiet, old action means quiet, stuck body says last seen', async (t) => {
+  const { db, dev, readers } = await setup(t);
+  const start = Date.now() + 60 * MIN;
+  readers.set(dev.pid!, 'busy', start - 30 * MIN); // transcript and status file are old
+  // A recent recorded action: not quiet, so not stuck, even with the old transcript.
+  writeAction(db, dev.id, 'editing src/a.ts', new Date(start - 2 * MIN));
+  assert.deepEqual(detectStuck(db, readers, new Date(start)), []);
+  // An action older than the stall threshold: quiet, so hung, and the report says what it was last doing.
+  writeAction(db, dev.id, 'editing src/a.ts', new Date(start - 25 * MIN));
+  const reports = detectStuck(db, readers, new Date(start));
+  assert.deepEqual(reports.map((r) => [r.session_id, r.state]), [[dev.id, 'hung']]);
+  const body = listItems(db).find((i) => i.id === reports[0].item_id)!.body;
+  assert.match(body, /last seen: editing src\/a\.ts, 25 min ago$/);
+});
+
+test('without any recorded action the stuck body is the old text (an older roster)', async (t) => {
+  const { db, dev, arch, readers } = await setup(t);
+  const start = Date.now() + 60 * MIN;
+  readers.set(dev.pid!, 'busy', start - 30 * MIN);
+  detectStuck(db, readers, new Date(start));
+  const items = listItems(db, { addressedTo: arch.id });
+  assert.doesNotMatch(items[0].body, /last seen/);
 });

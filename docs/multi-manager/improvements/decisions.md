@@ -70,3 +70,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: one shared list, `SESSION_IDENTITY_VARS` in `src/launch/wrapper.ts` (each with a why-comment), now including `CLAUDE_JOB_DIR`. The tab wrapper script, `launchEnv` and the front desk's clear list all use it. `MM_*` variables travel in the session settings file, so stripping never touches them. `sessionEnv` untouched (task 041).
 - Not changed: running sessions keep their wrong name until relaunched.
 - Who: the developer (task 043).
+
+## 2026-11-29 — Task 039: how the "doing now" line is recorded
+
+- Context: the pane mod runs in a sandbox with no Node, so it cannot open the roster's SQLite file; it could only reach the database by spawning a process per tool call.
+- Decision: record with an `async` `PreToolUse` command hook (`scripts/activity-hook.ts` → `src/roster/activity-log.ts`), the task's fallback. It opens SQLite bare, one UPSERT into `session_activity`, no schema/migrate run, never blocks, and exits 0 on any error. It does nothing (and never imports `node:sqlite`) without `MM_SESSION_ID`. A missing database file is skipped, not created.
+- Decision (send-back round 1): no throttle state and no waiting. Each hook call reads the session's `session_activity` row and writes only when the text changed or the stored time is 60+ s old. The database row is the only state. A path outside the session's folder shows only its file name.
+- Decision: `Stop` writes "idle" directly (that hook already has the database open). The monitor gets the action time as a 4th, optional argument of `readActivity`. `team_health` rows gain an additive `doing_now: { action, minutes_ago }` (left out when nothing is recorded); the pane builds "<action>, <age>" from it. The Working line shows the action instead of the state when there is one.
+- Who: the developer (task 039).

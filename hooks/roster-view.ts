@@ -48,9 +48,11 @@ export type RosterHealth = {
     state: 'ok' | 'hung' | 'stalled' | 'dead'
     status: 'busy' | 'idle' | 'unknown'
     minutes_quiet: number | null
+    /** From task 039: the latest recorded action and how long ago. Absent from an older roster. */
+    doing_now?: { action: string; minutes_ago: number }
     role?: string
     /** From task 038: one entry per developer, with the open done item it waits on. */
-    developer_sessions?: { session_id: number; name: string | null; state: string; status: string; minutes_quiet: number | null; review: { item_id: number; minutes_waiting: number | null } | null }[]
+    developer_sessions?: { session_id: number; name: string | null; state: string; status: string; minutes_quiet: number | null; doing_now?: { action: string; minutes_ago: number }; review: { item_id: number; minutes_waiting: number | null } | null }[]
     developers?: { total: number; ok: number; hung: string[]; stalled: string[]; dead: string[] }
     /** A project manager's architects, nested (the front desk's view). */
     architects?: RosterHealth['sessions']
@@ -114,6 +116,19 @@ function sessionState(health: RosterHealth['sessions'][number] | undefined): Pan
   if (health.state === 'dead') return 'dead'
   if (health.state === 'hung' || health.state === 'stalled') return 'stuck'
   return health.status === 'unknown' ? 'no news' : health.status
+}
+
+/** "editing src/a.ts, 3 min ago" from the roster's doing_now, or null when it is missing or odd. */
+function doingNowText(value: unknown): string | null {
+  if (!isRecord(value) || typeof value.action !== 'string' || value.action === '') return null
+  const minutes = numOrNull(value.minutes_ago)
+  return minutes === null ? value.action : `${value.action}, ${doingAge(minutes)}`
+}
+
+/** "just now" under a minute, then "N min ago", then "N h ago". */
+export function doingAge(minutes: number): string {
+  if (minutes < 1) return 'just now'
+  return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`
 }
 
 type Developers = { total: number; ok: number; hung: string[]; stalled: string[]; dead: string[] }
@@ -268,7 +283,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     for (const d of Array.isArray(s.developer_sessions) ? s.developer_sessions.filter(isRecord) : []) {
       if (d.state !== 'dead') {
         const label = typeof d.name === 'string' ? d.name : `session #${String(d.session_id)}`
-        working.push({ name: label, role: 'developer', state: sessionState({ ...s, ...d } as RosterHealth['sessions'][number]), doingNow: null })
+        working.push({ name: label, role: 'developer', state: sessionState({ ...s, ...d } as RosterHealth['sessions'][number]), doingNow: doingNowText(d.doing_now) })
         if (isRecord(d.review)) inReview.push({ task: label, architect: architectName, itemId: num(d.review.item_id), minutesWaiting: numOrNull(d.review.minutes_waiting) })
       }
     }
@@ -279,7 +294,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     const name = typeof s.name === 'string' ? s.name : `session #${String(s.session_id)}`
     const role = s.role === 'project-manager' ? 'project-manager' : s.role === 'architect' || s.architects === undefined ? 'architect' : 'project-manager'
     if (s.role === 'developer') continue
-    working.push({ name, role, state: sessionState(s), doingNow: null })
+    working.push({ name, role, state: sessionState(s), doingNow: doingNowText(s.doing_now) })
     visit(s, name)
   }
   // A developer's own done item also lands in In review when the roster (an item raised to the front desk) names it.
@@ -355,9 +370,9 @@ export function reviewLine(r: PaneReviewLine): string {
   return `${r.task} · ${r.architect}${waited}`
 }
 
-/** One Working line: name, role, state, then the "doing now" text when the roster sends it (task 039). */
+/** One Working line: name, role, then what it is doing and how long ago (task 039), or its state when nothing is recorded. */
 export function workLine(w: PaneWorkLine): string {
-  return `${w.name} (${w.role}) — ${w.state}${w.doingNow === null ? '' : ` · ${w.doingNow}`}`
+  return `${w.name} (${w.role}) — ${w.doingNow ?? w.state}`
 }
 
 /** The compact line for an information item: kind, project, raiser, age, then the first line of its body. */
