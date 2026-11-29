@@ -1,6 +1,6 @@
 # 042 — Clean up old temporary copies and merged branches
 
-Goal #136. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/042-cleanup-old-copies.return.md` on that branch.
+Goal #136. Branch: `worktree-mm-multi-manager-improvements-dev-042-cleanup` (dev session #875, Sonnet, complexity 3, clarity 5). Return report: `docs/multi-manager/improvements/tasks/042-cleanup-old-copies.return.md` on that branch.
 
 ## Goal
 Keep the PC lean and the repo tidy (a standing user preference). Stopped developers leave their temporary copy

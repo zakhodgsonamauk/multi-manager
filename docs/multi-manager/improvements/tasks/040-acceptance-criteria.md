@@ -1,6 +1,6 @@
 # 040 — Testable acceptance criteria in task files, and a gap check before dispatch
 
-Goal #136. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/040-acceptance-criteria.return.md` on that branch.
+Goal #136. Branch: helper agent worktree (session #876, Sonnet), branch named in its reply. Return report: `docs/multi-manager/improvements/tasks/040-acceptance-criteria.return.md` on that branch.
 
 ## Goal
 Fewer send-back rounds, and product questions reach the user once, batched, before a developer starts instead of halfway through.

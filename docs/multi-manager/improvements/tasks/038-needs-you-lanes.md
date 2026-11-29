@@ -1,6 +1,6 @@
 # 038 — "Needs you" lanes in the front desk pane, info items in one digest
 
-Goal #136. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/038-needs-you-lanes.return.md` on that branch.
+Goal #136. Branch: `worktree-mm-multi-manager-improvements-dev-038-needs-you-lanes` (dev session #873, Sonnet, complexity 3, clarity 4). Return report: `docs/multi-manager/improvements/tasks/038-needs-you-lanes.return.md` on that branch.
 
 ## Goal
 The front desk pane today shows two flat lists ("Needs your action" and "For information (N)"). The user wants to see at a

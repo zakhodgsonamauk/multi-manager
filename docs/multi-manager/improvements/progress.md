@@ -13,3 +13,4 @@ Folder: `docs/multi-manager/improvements/` (workstream branch `main`). Task numb
 - 2026-11-28 22:45 Two Sonnet helpers mapped the pane/roster/hooks/monitor and the launcher/dev-copy/skills code. Notes: monitor ticks every 30 s (stall threshold 20 min); hooks.json has only SessionStart and Stop; pane is `hooks/register.tsx` + `hooks/roster-view.ts`; copies are never removed today; current leftovers are one `agent-*` copy and the unmerged `033-start-on-backup` copy.
 - 2026-11-28 23:00 Plan written: tasks 038-042, decisions logged. Raising the plan sign-off.
 - 2026-11-29 08:09 Plan sign-off #2385 answered by the user, verbatim: "yep go". Goal set to in-progress. Dispatching 038, 040, 041, 042.
+- 2026-11-29 08:11 Dispatched 038 (#873), 041 (#874), 042 (#875) as developer tabs on Sonnet; 040 as a Sonnet helper agent in its own copy (#876).
