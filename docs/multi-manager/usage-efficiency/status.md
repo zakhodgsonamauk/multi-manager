@@ -18,9 +18,9 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- 049 Quiet check-ins, no message nudges to the front desk: dev #884, tab mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, branch worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, round 2 (sent back 2026-11-29: early peek burns the nudge ladder; briefings say digest is in context).
 
 ## Merged
+- 049 Check-ins out of the chat, no message nudges to the front desk: `f9790c3` (2026-11-29, 2 rounds). Cause of overnight empty check-ins: sessions flapping in/out of the act-on list plus 4 dead sessions; fixed with action keys. Live look at the front desk tab still to do (after the pane reloads).
 - 050 Fewer false alarms: `35b5ca2` (2026-11-29, 1 round). park_session/unpark_session are front desk / project manager tools; sessions #863-866 still to be parked by one of them once its roster server has the new tools.
 - 048 Stop waking managers with short background sleeps: guard (PreToolUse hook) + waiting bullet in all four briefings (2026-11-29, 1 round). Live check of one background sleep still to do.
 - 047 Standing rules printed once, in short form: `30ca7d9` (2026-11-29, 1 round). No real summary set yet (architect writes the first for Nuclear Option and shows the user).
@@ -31,7 +31,7 @@ Findings: `findings.md` in this folder.
 - 030 Use only the C:\dev copy: `ff8a5c4` (2026-11-24). Two desktop shortcuts now point at C:\dev; a one-line warning appears when anything runs from another copy. Running sessions keep their copy until next start. A throwaway test cluster roster sits in the Dropbox copy's scratch-ignored folder (not moved).
 
 ## Queued (in order, goal #141; task files in docs/multi-manager/tasks/)
-- 051 Fresh start for a big, idle front desk. After 049.
+- 051 Fresh start for a big, idle front desk. 049 merged; waits for #870's 045 (both edit hooks/register.tsx) unless #870 says go first.
 
 ## Paused / parked
 - 031 Tool connections through a middle-man: DROPPED 2026-11-29 (user's go on #2392). Would save only about 1.4k tokens per call.
