@@ -14,3 +14,4 @@ Folder: `docs/multi-manager/improvements/` (workstream branch `main`). Task numb
 - 2026-11-28 23:00 Plan written: tasks 038-042, decisions logged. Raising the plan sign-off.
 - 2026-11-29 08:09 Plan sign-off #2385 answered by the user, verbatim: "yep go". Goal set to in-progress. Dispatching 038, 040, 041, 042.
 - 2026-11-29 08:11 Dispatched 038 (#873), 041 (#874), 042 (#875) as developer tabs on Sonnet; 040 as a Sonnet helper agent in its own copy (#876).
+- 2026-11-29 08:20 Task 040 returned by helper #876 (48/48 focused tests pass). Reviewed the diff myself (small markdown + one test); all 7 criteria met. Squash-merged as `ffdda1b`, helper copy and branch removed, pushed.
