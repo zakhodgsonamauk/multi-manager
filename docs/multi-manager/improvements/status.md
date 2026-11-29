@@ -16,7 +16,7 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: in-progress. Plan signed off 2026-11-29, item #2447 ("looks good, go").
 
 ## In flight
-- 054 No stuck alarm while work waits on the user: developer #891 (tab mm-multi-manager-improvements-dev-054-stuck-waiting, Sonnet), branch `worktree-mm-multi-manager-improvements-dev-054-stuck-waiting`. Dispatched 2026-11-29 12:57.
+- 054 No stuck alarm while work waits on the user: developer #891 (tab mm-multi-manager-improvements-dev-054-stuck-waiting, Sonnet), branch `worktree-mm-multi-manager-improvements-dev-054-stuck-waiting`. Dispatched 2026-11-29 12:57. Send-back round 1 (2026-11-29 13:03): developer rows took the parent's waiting state in the pane.
 
 ## Merged
 - 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check owed: the front desk's roster connection (started 09:37) still runs the old code; check once it restarts.
