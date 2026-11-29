@@ -134,6 +134,14 @@ function modelFor(
   });
 }
 
+function safeHeldPorts(ctx: LaunchContext): number[] {
+  try {
+    return ctx.deps.heldDevPorts?.(sessionStateDir(resolveDbPath(ctx.env))) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 async function launchTab(ctx: LaunchContext, tab: TabSpec): Promise<LaunchResult> {
   const warnings: string[] = [];
   const warning = permissionWarning(tab.project);
@@ -142,9 +150,23 @@ async function launchTab(ctx: LaunchContext, tab: TabSpec): Promise<LaunchResult
   // A developer works in its own git copy, made before anything is registered or opened. A refusal leaves no new
   // session and no tab; a session being relaunched ends stopped.
   let tabFolder = tab.project.folder;
-  if (tab.role === 'developer' && ctx.deps.ensureDevCopy !== undefined) {
+  let devPort: number | undefined;
+  let setupNote = '';
+  if (tab.role === 'developer' && (ctx.deps.prepareDevCopy !== undefined || ctx.deps.ensureDevCopy !== undefined)) {
     try {
-      tabFolder = ctx.deps.ensureDevCopy({ projectFolder: tab.project.folder, name: tab.name, baseBranch: tab.workstream.branch });
+      const input = { projectFolder: tab.project.folder, name: tab.name, baseBranch: tab.workstream.branch };
+      if (ctx.deps.prepareDevCopy !== undefined) {
+        const taken = safeHeldPorts(ctx);
+        const prepared = await ctx.deps.prepareDevCopy(input, taken);
+        tabFolder = prepared.folder;
+        if (prepared.port !== null) {
+          devPort = prepared.port;
+          setupNote += ` Your dev server port is ${prepared.port}.`;
+        }
+        if (prepared.setupFailedLog !== null) setupNote += ` Setup step failed: see ${prepared.setupFailedLog}`;
+      } else {
+        tabFolder = ctx.deps.ensureDevCopy!(input);
+      }
     } catch (error) {
       if (tab.reuse !== undefined) setSessionState(ctx.db, tab.reuse.id, 'stopped');
       throw error;
@@ -177,7 +199,8 @@ async function launchTab(ctx: LaunchContext, tab: TabSpec): Promise<LaunchResult
     pluginDir: ctx.pluginRoot,
     settingsPath: files.settings,
     ...(withGraph ? { mcpConfigPath: files.mcp, mcpConfigContent: devMcpConfig(tab.project.folder) } : {}),
-    prompt: `${tab.prompt(session.id)} ${pluginFolderNote(ctx.pluginRoot)}`,
+    prompt: `${tab.prompt(session.id)}${setupNote} ${pluginFolderNote(ctx.pluginRoot)}`,
+    ...(devPort !== undefined ? { devPort } : {}),
     sessionId: session.id,
     parentId: tab.parentId,
     rosterDb,

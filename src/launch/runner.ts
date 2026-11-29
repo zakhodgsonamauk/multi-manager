@@ -14,7 +14,8 @@ import {
   sessionFileName,
 } from './process.ts';
 import { findTranscriptIn } from '../monitor/activity.ts';
-import { ensureDevCopy, type DevCopyInput } from './dev-copy.ts';
+import { ensureDevCopy, prepareDevCopy, type DevCopyInput, type PreparedCopy } from './dev-copy.ts';
+import { heldPorts } from './dev-setup.ts';
 import { ensureWatcher, pruneStaleGraphData, releaseWatcher, type CodeGraphProject, type CodeGraphResult } from '../codegraph/codegraph.ts';
 import { installedPluginFolders } from '../roster/skill-broker.ts';
 import { ensureTerminalProfile } from './terminal-profile.ts';
@@ -47,6 +48,10 @@ export interface LaunchDeps {
   ensureTerminalProfile: () => void;
   /** Makes (or finds) a developer's own copy of the project with git and returns its folder. Optional so launcher tests stay pure: without it a developer opens in the project folder. */
   ensureDevCopy?: (input: DevCopyInput) => string;
+  /** ensureDevCopy plus the setup step and a free port; the launcher prefers it when set. */
+  prepareDevCopy?: (input: DevCopyInput, taken: number[]) => Promise<PreparedCopy>;
+  /** Ports other developers hold, read from the session state folder. */
+  heldDevPorts?: (stateDir: string) => number[];
   /** Claude Code's conversation id (sessionId) from <pid>.json, or null. Optional: without it the monitor fills the id in later. */
   readClaudeSessionId?: (pid: number) => string | null;
   /** True if the conversation's transcript (<id>.jsonl) still exists. Optional: without it a resume is always tried. */
@@ -181,6 +186,8 @@ export function realDeps(): LaunchDeps {
       ensureTerminalProfile();
     },
     ensureDevCopy,
+    prepareDevCopy: (input, taken) => prepareDevCopy(input, { taken }),
+    heldDevPorts: heldPorts,
     readClaudeSessionId: (pid) => {
       const id = readSessionFile(pid)?.sessionId;
       return typeof id === 'string' && id !== '' ? id : null;

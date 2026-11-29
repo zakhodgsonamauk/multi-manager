@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { ensureDevCopy } from '../src/launch/dev-copy.ts';
+import { ensureDevCopy, prepareDevCopy } from '../src/launch/dev-copy.ts';
+import { copySettingsFiles, needsInstall } from '../src/launch/dev-setup.ts';
 import { tempDir } from './helpers.ts';
 
 function git(cwd: string, ...args: string[]): string {
@@ -104,4 +105,73 @@ test('a tracked file whose path in the copy passes the Windows 260-character lim
   const copy = ensureDevCopy(input(folder));
   assert.ok(join(copy, 'templates', 'llm-prompt', 'user', `${'x'.repeat(190)}.jinja2`).length > 260);
   assert.equal(readFileSync(join(copy, 'templates', 'llm-prompt', 'user', `${'x'.repeat(190)}.jinja2`), 'utf8'), 'prompt');
+});
+
+test('setup runs once for a new copy, with the three variables, and not for an existing copy', async (t) => {
+  const folder = repo(t);
+  mkdirSync(join(folder, '.multi-manager'));
+  writeFileSync(join(folder, '.multi-manager', 'dev-setup.ps1'), 'Write-Output "P=$env:MM_PROJECT_FOLDER C=$env:MM_DEV_COPY PORT=$env:MM_DEV_PORT"');
+  git(folder, 'add', '.');
+  git(folder, 'commit', '-q', '-m', 'setup script');
+  git(folder, 'branch', '-f', 'area', 'main');
+  const first = await prepareDevCopy(input(folder));
+  assert.equal(first.setupFailedLog, null);
+  assert.ok(first.port !== null && first.port > 0);
+  const log = readFileSync(join(folder, '.claude', 'worktrees', `${NAME}.setup.log`), 'utf8');
+  assert.ok(log.includes(`P=${folder} C=${first.folder} PORT=${first.port}`), log);
+  assert.ok(!existsSync(join(first.folder, `${NAME}.setup.log`)), 'log is beside the copy, not inside');
+  let ran = 0;
+  const again = await prepareDevCopy(input(folder), {
+    setup: async () => {
+      ran += 1;
+      return { ok: true, logPath: '' };
+    },
+  });
+  assert.equal(again.folder, first.folder);
+  assert.equal(ran, 0, 'restart does not run setup');
+});
+
+test('settings files are copied when absent, never overwritten, tracked ones left alone', (t) => {
+  const folder = repo(t);
+  writeFileSync(join(folder, '.env.example'), 'tracked');
+  git(folder, 'add', '.env.example');
+  git(folder, 'commit', '-q', '-m', 'example');
+  writeFileSync(join(folder, '.env'), 'secret=1');
+  writeFileSync(join(folder, '.env.local'), 'local=1');
+  mkdirSync(join(folder, '.claude'), { recursive: true });
+  writeFileSync(join(folder, '.claude', 'settings.local.json'), '{"a":1}');
+  const copy = join(tempDir(t), 'copy');
+  mkdirSync(join(copy, '.claude'), { recursive: true });
+  writeFileSync(join(copy, '.env.local'), 'mine');
+  writeFileSync(join(copy, '.env.example'), 'branch version');
+  const copied = copySettingsFiles(folder, copy).sort();
+  assert.deepEqual(copied, ['.claude/settings.local.json', '.env']);
+  assert.equal(readFileSync(join(copy, '.env'), 'utf8'), 'secret=1');
+  assert.equal(readFileSync(join(copy, '.claude', 'settings.local.json'), 'utf8'), '{"a":1}');
+  assert.equal(readFileSync(join(copy, '.env.local'), 'utf8'), 'mine');
+  assert.equal(readFileSync(join(copy, '.env.example'), 'utf8'), 'branch version');
+});
+
+test('install is needed only with a lockfile and no node_modules in the copy or any parent', () => {
+  const fake = (paths: string[]) => (p: string) => paths.map((x) => join(x)).includes(p);
+  const copy = join('C:', 'proj', '.claude', 'worktrees', 'x');
+  assert.equal(needsInstall(copy, fake([join(copy, 'package-lock.json')])), true);
+  assert.equal(needsInstall(copy, fake([join(copy, 'package-lock.json'), join(copy, 'node_modules')])), false);
+  assert.equal(needsInstall(copy, fake([join(copy, 'package-lock.json'), join('C:', 'proj', 'node_modules')])), false);
+  assert.equal(needsInstall(copy, fake([])), false);
+});
+
+test('with no free port the copy is still made, setup still runs, and the port is null', async (t) => {
+  const folder = repo(t);
+  const seen: (number | null)[] = [];
+  const result = await prepareDevCopy(input(folder), {
+    pickPort: async () => null,
+    setup: async (i) => {
+      seen.push(i.port);
+      return { ok: true, logPath: '' };
+    },
+  });
+  assert.equal(result.port, null);
+  assert.deepEqual(seen, [null]);
+  assert.ok(existsSync(result.folder));
 });

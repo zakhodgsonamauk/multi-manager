@@ -45,6 +45,8 @@ export interface LaunchSpec {
    * switch off the claude.ai connectors. Unset (the front desk) leaves both alone.
    */
   disabledPlugins?: string[];
+  /** A developer's free test-server port, passed as MM_DEV_PORT. */
+  devPort?: number;
 }
 
 /** Plugins a manager tab keeps on: Multi-Manager itself, the Chrome tools, second-opinion, code-review-graph. */
@@ -109,6 +111,7 @@ export function sessionEnv(spec: LaunchSpec): Record<string, string> {
     env.GIT_CONFIG_COUNT = '1';
     env.GIT_CONFIG_KEY_0 = 'core.longpaths';
     env.GIT_CONFIG_VALUE_0 = 'true';
+    if (spec.devPort !== undefined) env.MM_DEV_PORT = String(spec.devPort);
   }
   return env;
 }

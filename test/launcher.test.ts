@@ -381,3 +381,49 @@ test('architect, project manager and developer tabs switch off the other plugins
     assert.equal(parsed.disableClaudeAiConnectors, true);
   }
 });
+
+test('a developer gets its free port in its session environment and start prompt, and each developer a different one', async (t) => {
+  let next = 5001;
+  const seenTaken: number[][] = [];
+  const { deps, calls } = fakeDeps({
+    prepareDevCopy: async (input, taken) => {
+      seenTaken.push(taken);
+      return { folder: join(input.projectFolder, '.claude', 'worktrees', input.name), port: next++, setupFailedLog: null };
+    },
+    heldDevPorts: () => [9999],
+  });
+  const { desk, ctx } = setup(t, deps);
+  const { session: architect } = await launchArchitect(ctx, { project: 'alpha', parentId: desk.id });
+  await launchDeveloper(ctx, { architectId: architect.id, task: 'x', label: 'one' });
+  await launchDeveloper(ctx, { architectId: architect.id, task: 'x', label: 'two' });
+  const ports = [1, 2].map((i) => JSON.parse(calls.settings[calls.settings.length - (i === 1 ? 2 : 1)].content).env.MM_DEV_PORT);
+  assert.deepEqual(ports, ['5001', '5002']);
+  assert.ok(claudeArgsOf(calls.run[1]).at(-1)?.includes('Your dev server port is 5001.'));
+  assert.ok(claudeArgsOf(calls.run[2]).at(-1)?.includes('Your dev server port is 5002.'));
+  assert.deepEqual(seenTaken, [[9999], [9999]]);
+  assert.ok(!claudeArgsOf(calls.run[1]).at(-1)?.includes('Setup step failed'));
+});
+
+test('a failed setup step still opens the tab and the start prompt names the log', async (t) => {
+  const log = join('C:\\work\\alpha', '.claude', 'worktrees', 'mm-alpha-main-dev-login.setup.log');
+  const { deps, calls } = fakeDeps({
+    prepareDevCopy: async (input) => ({ folder: join(input.projectFolder, '.claude', 'worktrees', input.name), port: 5100, setupFailedLog: log }),
+  });
+  const { desk, ctx } = setup(t, deps);
+  const { session: architect } = await launchArchitect(ctx, { project: 'alpha', parentId: desk.id });
+  await launchDeveloper(ctx, { architectId: architect.id, task: 'x', label: 'login' });
+  assert.equal(calls.run.length, 2, 'the tab opened');
+  assert.ok(claudeArgsOf(calls.run[1]).at(-1)?.includes(`Setup step failed: see ${log}`));
+});
+
+test('with no free port the developer has no MM_DEV_PORT and no port line in its start prompt', async (t) => {
+  const { deps, calls } = fakeDeps({
+    prepareDevCopy: async (input) => ({ folder: join(input.projectFolder, '.claude', 'worktrees', input.name), port: null, setupFailedLog: null }),
+  });
+  const { desk, ctx } = setup(t, deps);
+  const { session: architect } = await launchArchitect(ctx, { project: 'alpha', parentId: desk.id });
+  await launchDeveloper(ctx, { architectId: architect.id, task: 'x', label: 'login' });
+  assert.equal(calls.run.length, 2);
+  assert.equal('MM_DEV_PORT' in JSON.parse(calls.settings[calls.settings.length - 1].content).env, false);
+  assert.ok(!claudeArgsOf(calls.run[1]).at(-1)?.includes('dev server port'));
+});

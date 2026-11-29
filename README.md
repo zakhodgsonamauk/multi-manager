@@ -119,3 +119,7 @@ variable only; no key value is stored anywhere.
 - `strata`: Strata must be open with a model loaded (`127.0.0.1:47831`), and litellm installed once with
   `python -m pip install "litellm[proxy]"`. One shared litellm is started for the first session that needs it and
   stopped when the last one ends.
+
+## Optional developer setup script
+
+When a developer gets a new copy of a project, Multi-Manager runs a setup step in the copy before the tab opens (never on a restart of an existing copy). If the project has `.multi-manager/dev-setup.ps1` (committed on the workstream branch), it is run with PowerShell in the new copy, with `MM_PROJECT_FOLDER`, `MM_DEV_COPY` and `MM_DEV_PORT` set, and it owns package installs. Without the script, the built-in default runs `npm ci` only when the copy has a `package-lock.json` and no `node_modules` in it or any parent folder. In both cases untracked `.env`, `.env.*` and `.claude/settings.local.json` files are copied from the project folder when the copy lacks them. The step is capped at 5 minutes, runs hidden, and logs to `<project>/.claude/worktrees/<name>.setup.log`. A failure never blocks the launch: the developer's start prompt names the log. Each developer also gets a free local port as `MM_DEV_PORT`.

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { pickFreePort, runDevSetup, type SetupResult } from './dev-setup.ts';
 
 export interface DevCopyInput {
   /** The project's own folder (where the area branch lives). */
@@ -39,9 +40,14 @@ function hasBranch(cwd: string, branch: string): boolean {
  * workstream branch) when it holds no work of its own. Throws a plain error for any refusal or git failure.
  */
 export function ensureDevCopy(input: DevCopyInput): string {
+  return ensureDevCopyDetailed(input).folder;
+}
+
+/** Same as ensureDevCopy, and says whether the copy was made just now. */
+export function ensureDevCopyDetailed(input: DevCopyInput): { folder: string; created: boolean } {
   const { projectFolder, name, baseBranch } = input;
   const copy = devCopyFolder(projectFolder, name);
-  if (existsSync(copy)) return copy;
+  if (existsSync(copy)) return { folder: copy, created: false };
   const branch = `worktree-${name}`;
   if (git(projectFolder, ['rev-parse', '--is-inside-work-tree']).code !== 0) {
     throw new Error(`${projectFolder} is not a git repository, so ${name} cannot get its own copy.`);
@@ -66,5 +72,47 @@ export function ensureDevCopy(input: DevCopyInput): string {
     add = git(projectFolder, [...LONG_PATHS, 'worktree', 'add', '-b', branch, copy, baseBranch]);
   }
   if (add.code !== 0) throw new Error(`git could not make ${name}'s copy at ${copy}: ${add.out}`);
-  return copy;
+  return { folder: copy, created: true };
+}
+
+export interface PreparedCopy {
+  folder: string;
+  /** The free port handed to the developer as MM_DEV_PORT (null when none could be found). */
+  port: number | null;
+  /** Set only when a setup step ran and failed or timed out: the log to read. */
+  setupFailedLog: string | null;
+}
+
+export interface PrepareOptions {
+  /** Ports other developer sessions already hold. */
+  taken?: number[];
+  /** Test hooks. */
+  setup?: typeof runDevSetup;
+  pickPort?: typeof pickFreePort;
+}
+
+/**
+ * ensureDevCopy plus the setup step. The step runs only when the copy is NEW (a restart returns the existing copy
+ * as it is). Everything after the copy exists is inside a try/catch: a bug or failure there never stops a launch.
+ */
+export async function prepareDevCopy(input: DevCopyInput, options: PrepareOptions = {}): Promise<PreparedCopy> {
+  const { folder, created } = ensureDevCopyDetailed(input);
+  let port: number | null;
+  try {
+    port = await (options.pickPort ?? pickFreePort)(options.taken ?? []);
+  } catch {
+    port = null;
+  }
+  if (!created) return { folder, port, setupFailedLog: null };
+  try {
+    const result: SetupResult = await (options.setup ?? runDevSetup)({
+      projectFolder: input.projectFolder,
+      copy: folder,
+      name: input.name,
+      port,
+    });
+    return { folder, port, setupFailedLog: result.ok ? null : result.logPath };
+  } catch {
+    return { folder, port, setupFailedLog: join(input.projectFolder, '.claude', 'worktrees', `${input.name}.setup.log`) };
+  }
 }
