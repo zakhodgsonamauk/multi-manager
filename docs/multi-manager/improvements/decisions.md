@@ -35,3 +35,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Context: it changes markdown templates and skill text plus one small test.
 - Decision: dispatch as a Sonnet helper agent in its own temporary copy, registered with `register_session`, unless the sign-off says otherwise.
 - Who: the architect.
+
+## 2026-11-29 — Goal #140 folded into this workstream's order (tasks 043-046)
+
+- Context: the project manager asked for one plan across goals #136 and #140; the user prefers "larger iterations rather than reviewing tiny changes".
+- Decision: four tasks, bigger pieces. 043 messaging-name fix first (it breaks every team's messages). 044 outcome lines + transcript cost + the two-failures pause together (they share the table). 046 outside reviewer (measure, then limit, then wording). 045 scorecard last, after 044 and 039, because it reads 044's table and changes the pane after 038/039.
+- Two failures = any two of sent back, restarted, abandoned on the same task. The roster says so in the reply and refuses a third restart until the user answers a question; the 3-round cap is replaced.
+- Messaging-name cause (to confirm in 043): launched tabs inherit the launching session's Claude Code identity variables (for example `CLAUDE_JOB_DIR` pointing at the PM's job), so `-n <name>` is lost.
+- Who: the architect.
