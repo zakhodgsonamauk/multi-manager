@@ -1,6 +1,6 @@
 # 052 — Pane: Collapse/Show, a way back from Hide, and less clutter
 
-Goal #143. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/052-pane-collapse-show-tidy.return.md` on that branch.
+Goal #143. Branch: `worktree-mm-multi-manager-improvements-dev-052-pane-collapse`. Return report: `docs/multi-manager/improvements/tasks/052-pane-collapse-show-tidy.return.md` on that branch.
 
 User's words, verbatim (2026-11-29 ~09:07): "can you see the current sidepanel for this front-desk window? have we addressed the clutter with our UI improvement sweep? Can we have a Collapse/Show - i just hid the nuclear option project and now i can't bring it back - but you can (please do)"
 

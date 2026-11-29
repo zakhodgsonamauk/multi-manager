@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 09:20
+Updated: 2026-11-29 09:23
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -12,7 +12,7 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clutter). State: in progress. Plan signed off 2026-11-29, item #2430 ("approve on the side pane changes").
 
 ## In flight
-- none
+- 052 Pane Collapse/Show + Hidden (N) + clutter fixes: dev #889 (Sonnet, 4/4), tab mm-multi-manager-improvements-dev-052-pane-collapse, branch `worktree-mm-multi-manager-improvements-dev-052-pane-collapse`. Dispatched 2026-11-29 09:23.
 
 ## Merged
 - 045 Per-model scorecard (tool, pane Models section, digest line) + no double counting + single-use restart override: `df36fa2` + state-contract fix `35a91fb` (2026-11-29).
@@ -26,7 +26,6 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 052 Pane Collapse/Show + Hidden (N) with Show + clutter fixes: `improvements/tasks/052-pane-collapse-show-tidy.md`. Waits for the plan sign-off and for usage-efficiency 051 to merge (same pane files).
 
 ## Paused / parked
 - none
@@ -35,4 +34,4 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 - none
 
 ## Next
-Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143: signed off; dispatch 052 when #877 says 051 merged. Start nothing new without the user's go.
+Both goals (#136, #140) done. Owed checks: screenshot of the live pane after the front desk restarts on its own; ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Goal #143: 052 in flight; review its return, then click-through check of the live pane after the front desk restarts. Start nothing new without the user's go.
