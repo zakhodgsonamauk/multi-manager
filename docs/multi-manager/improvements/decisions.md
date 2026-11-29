@@ -124,3 +124,10 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: the front desk raises its own `question` items (they already route to itself and show in "Needs you"). Answering its own question never nudges itself and closes the item at once; the pane's existing note carries a panel answer into its next turn.
 - Decision: one shared sentence in every briefing and command that mentions info items: "A decision for the user is always a question or signoff item, never inside an info item or a chat message alone."
 - Decision: the roster warns, never blocks, when an info item looks like it asks the user to decide (a pure word-list helper). Blocking was rejected: a false match would stop a real report.
+
+## 2026-11-29 Task 054 (goal #147): no stuck alarm while work waits on the user
+- Context: the project manager was flagged stuck four times (#2439-#2442) while goal #145 waited on the user's sign-off #2438, which its child architect raised. Task 050's waiting rule counted only a manager's own items, and each nudge started a new stuck episode, so alarms piled up.
+- Decision: waiting counts open signoff/question items (under 24 h) raised by the session or anyone below it. Rejected: following goal "pointers" between workstreams; goals have no pointer field, and items raised by children cover the real case.
+- Decision: while any item below a manager waits on the user, the manager is ok even with other unfinished goals. Its children keep their own checks, and a manager waiting on the user is normally idle.
+- Decision: one open stuck item per session. A repeat episode updates that item in place with no new alert; a new item only after the old one is closed. Nudge ladder unchanged.
+- Decision: the panel shows "waiting on you: #N" on the manager's line, at most 3 ids.

@@ -13,6 +13,8 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 
 Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: in-progress (053 merged; live panel check owed). Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
+Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: awaiting sign-off.
+
 ## In flight
 - none
 
@@ -30,7 +32,7 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- none
+- 054 No stuck alarm while work waits on the user: `improvements/tasks/054-no-stuck-alarm-while-waiting.md`. Waits for the plan sign-off.
 
 ## Paused / parked
 - none
