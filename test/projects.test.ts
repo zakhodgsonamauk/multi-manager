@@ -11,6 +11,7 @@ import {
   listProjects,
   listWorkstreams,
   setProjectRules,
+  freshRulesSummary,
 } from '../src/roster/projects.ts';
 import { tempRoster } from './helpers.ts';
 
@@ -73,6 +74,37 @@ test('standing rules: add_project stores them, set_project_rules replaces them b
   assert.equal(setProjectRules(db, 'alpha', words).standing_rules, words);
   assert.equal(listProjects(db).find((p) => p.name === 'alpha')?.standing_rules, words);
   assert.equal(setProjectRules(db, 'alpha', '').standing_rules, null);
+});
+
+test('rules summary: set, stale after a rules change, cleared by "" or by clearing the rules, refused over 1500 chars', (t) => {
+  const db = tempRoster(t);
+  addProject(db, { name: 'alpha', folder: 'C:\\a' });
+  const set = setProjectRules(db, 'alpha', 'Rule one.\nRule two.', '- one\n- two');
+  assert.equal(set.standing_rules_summary, '- one\n- two');
+  assert.equal(freshRulesSummary(set), '- one\n- two');
+  assert.equal(listProjects(db)[0]?.standing_rules_summary, '- one\n- two');
+  // Same rules, no summary: summary kept and still fresh.
+  assert.equal(freshRulesSummary(setProjectRules(db, 'alpha', 'Rule one.\nRule two.')), '- one\n- two');
+  // New rules, no summary: old summary kept but stale.
+  const stale = setProjectRules(db, 'alpha', 'Rule one changed.');
+  assert.equal(stale.standing_rules_summary, '- one\n- two');
+  assert.equal(freshRulesSummary(stale), null);
+  // A fresh summary with the new rules is fresh again.
+  assert.equal(freshRulesSummary(setProjectRules(db, 'alpha', 'Rule A.', '- A')), '- A');
+  // "" clears the summary, rules stay.
+  const cleared = setProjectRules(db, 'alpha', 'Rule A.', '');
+  assert.equal(cleared.standing_rules_summary, null);
+  assert.equal(cleared.standing_rules, 'Rule A.');
+  // Clearing rules clears the summary.
+  setProjectRules(db, 'alpha', 'Rule B.', '- B');
+  assert.equal(setProjectRules(db, 'alpha', '').standing_rules_summary, null);
+  // Over the limit: refused, nothing stored.
+  setProjectRules(db, 'alpha', 'Rule C.', '- C');
+  assert.throws(() => setProjectRules(db, 'alpha', 'Rule D.', 'x'.repeat(1501)), /1501 characters; the limit is 1500/);
+  const after = listProjects(db)[0];
+  assert.equal(after?.standing_rules, 'Rule C.');
+  assert.equal(after?.standing_rules_summary, '- C');
+  assert.equal(setProjectRules(db, 'alpha', 'Rule E.', 'x'.repeat(1500)).standing_rules_summary?.length, 1500);
 });
 
 test('list_workstreams accepts the project name or its numeric id', (t) => {

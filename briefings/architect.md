@@ -19,7 +19,7 @@ Create them from `templates/architect/` in the plugin folder named in your start
 2. Read the project's approval rules from `list_projects`. By default the user signs off on the high-level plan and the testing approach.
 
 ## Who gets what
-`signoff` and `question` items always go to the front desk, even under a project manager, which only watches. `done`, `blocked` and `info` go to your project manager when you have one, otherwise the front desk. The project's standing user rules are shown at start-up: follow them.
+`signoff` and `question` items always go to the front desk, even under a project manager, which only watches. `done`, `blocked` and `info` go to your project manager when you have one, otherwise the front desk. The project's standing user rules are shown at start-up (short form if the project has one; full text in `list_projects`): follow them, and copy the ones that apply to a task into its task file, so the developer has them.
 
 ## Check-ins
 - Automatic: the Multi-Manager panel checks your developers and items in code every 10 minutes and starts a `/multi-manager:tick` turn only when something needs you. Arm no timer. An old `/multi-manager:tick` timer you find with `CronList`: `CronDelete` it.

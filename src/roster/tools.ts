@@ -228,8 +228,8 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'set_project_rules',
     {
       description:
-        "Store the user's standing rules for a project, exactly as the user gave them (no trimming); every session of that project is shown them at start-up. Empty text clears them. Front desk, or that project's running project manager.",
-      inputSchema: { project: z.string().min(1), text: z.string() },
+        "Store the user's standing rules for a project, exactly as the user gave them (no trimming); every session of that project is shown them at start-up. Empty text clears them (and the summary). Optional summary: one line per rule, keeping the user's key words in quotes, max 1500 characters; managers see it instead of the full text, developers get a pointer. Without a summary, an old summary goes stale and the full text is shown until a fresh one is set; summary \"\" clears it. Front desk, or that project's running project manager.",
+      inputSchema: { project: z.string().min(1), text: z.string(), summary: z.string().optional() },
     },
     (a) =>
       guard(() => {
@@ -237,7 +237,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
         const project = requireProject(db, a.project);
         const allowed = caller.role === 'front-desk' || (caller.role === 'project-manager' && caller.state === 'running' && caller.project_id === project.id);
         if (!allowed) throw new Error(`Only the front desk or ${project.name}'s project manager can set its standing rules`);
-        return setProjectRules(db, project.name, a.text);
+        return setProjectRules(db, project.name, a.text, a.summary);
       }),
   );
 

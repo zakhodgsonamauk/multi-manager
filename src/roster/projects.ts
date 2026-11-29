@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { iso, many, one, tx } from './db.ts';
 
@@ -24,6 +25,10 @@ export interface Project {
   archived_at: string | null;
   /** The user's standing rules for every session in this project, exactly as given; null when none. */
   standing_rules: string | null;
+  /** One line per rule, written by whoever sets the rules; null when none. Shown instead of the full text only while fresh. */
+  standing_rules_summary: string | null;
+  /** Fingerprint of the rules text the summary was written against; the summary is fresh only while it matches. */
+  standing_rules_summary_for: string | null;
   /** 1 when this project uses code-review-graph (a local code-search tool); 0 when not (the default). */
   code_graph: number;
   /** Conversation size (tokens) above which an idle architect or project manager is restarted fresh. */
@@ -200,10 +205,30 @@ export function addWorkstream(db: DatabaseSync, projectName: string, input: Work
 }
 
 /** Stores the user's standing rules for a project exactly as given (no trimming); empty text clears them. */
-export function setProjectRules(db: DatabaseSync, projectName: string, text: string): Project {
+export function setProjectRules(db: DatabaseSync, projectName: string, text: string, summary?: string): Project {
   const project = requireProject(db, projectName);
-  db.prepare('UPDATE projects SET standing_rules = ? WHERE id = ?').run(text === '' ? null : text, project.id);
+  if (summary !== undefined && summary.length > MAX_RULES_SUMMARY_CHARS) {
+    throw new Error(`The rules summary is ${summary.length} characters; the limit is ${MAX_RULES_SUMMARY_CHARS}. Shorten it (one line per rule) and try again. Nothing was stored.`);
+  }
+  const rules = text === '' ? null : text;
+  // Rules cleared or summary "" clears the summary. No summary given: keep the old one; it goes stale (fingerprint no longer matches).
+  const clear = rules === null || summary === '';
+  const next = clear ? null : summary !== undefined ? summary : project.standing_rules_summary;
+  const forHash = clear ? null : summary !== undefined ? rulesFingerprint(rules) : project.standing_rules_summary_for;
+  db.prepare('UPDATE projects SET standing_rules = ?, standing_rules_summary = ?, standing_rules_summary_for = ? WHERE id = ?').run(rules, next, forHash, project.id);
   return requireProjectById(db, project.id);
+}
+
+export const MAX_RULES_SUMMARY_CHARS = 1500;
+
+export function rulesFingerprint(text: string | null): string | null {
+  return text === null ? null : createHash('sha256').update(text).digest('hex');
+}
+
+/** The short form of the rules, or null when there is none or it was written for different rules than the current text. */
+export function freshRulesSummary(p: Pick<Project, 'standing_rules' | 'standing_rules_summary' | 'standing_rules_summary_for'>): string | null {
+  if (!p.standing_rules || !p.standing_rules_summary) return null;
+  return p.standing_rules_summary_for === rulesFingerprint(p.standing_rules) ? p.standing_rules_summary : null;
 }
 
 /** Whether the project uses code-review-graph. Off for a new project. */

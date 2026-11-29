@@ -172,6 +172,25 @@ test('an old roster gains items.watched_by and projects.standing_rules and proje
     assert.equal(firstValue(db.prepare('SELECT code_graph FROM projects').get()), 0);
     assert.equal(firstValue(db.prepare('SELECT watched_by FROM items').get()), null);
     assert.equal(firstValue(db.prepare('SELECT standing_rules FROM projects').get()), null);
+    assert.ok(cols(db, 'projects').includes('standing_rules_summary'));
+    assert.ok(cols(db, 'projects').includes('standing_rules_summary_for'));
+    assert.equal(firstValue(db.prepare('SELECT standing_rules_summary FROM projects').get()), null);
+  } finally {
+    db.close();
+  }
+});
+
+test('a roster with the summary columns still reads projects through code that does not know them', (t) => {
+  const path = join(tempDir(t), 'roster.db');
+  openRoster(path).close();
+  const db = openRoster(path);
+  try {
+    db.exec("INSERT INTO projects (id, name, folder, permission_mode, approval_rules, idle_stop_minutes, created_at, standing_rules, standing_rules_summary) VALUES (1, 'a', 'C:/a', 'x', 'x', 5, 'x', 'r', 's')");
+    // An older server's query names only the columns it knows.
+    const row = db.prepare('SELECT name, folder, standing_rules FROM projects WHERE id = 1').get();
+    assert.equal(row?.standing_rules, 'r');
+    // Opening twice is harmless (no duplicate-column error).
+    openRoster(path).close();
   } finally {
     db.close();
   }

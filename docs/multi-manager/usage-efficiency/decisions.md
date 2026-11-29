@@ -89,3 +89,6 @@ One dated entry per decision, newest last. Never rewrite an old entry. Add a new
 - Decision (agreed with #870 by message, 2026-11-29): my independent parts (background-command wake-ups, standing rules once, drop 031) go now. Pane/roster order: 038 -> 039 -> my (a), (b), (c) -> #870's 045 (scorecard), which queues behind my (b). (c) stays mine. (a) builds on 038's raise_item reply change. 044 edits restart_developer in src/roster/tools-health.ts and adds a tool in tools.ts: touch only my own lines there. #870 messages me when 038 and 039 merge.
 - Alternatives: 039 absorbs (c). Rejected by #870: 039 is already big.
 - Who: the architect, agreed with architect #870.
+
+## 2026-11-29 — Task 047: how a summary goes stale
+Two additive columns: `standing_rules_summary` and `standing_rules_summary_for` (a SHA-256 fingerprint of the rules text the summary was written against). A summary is shown only while the fingerprint matches the current rules. Chosen over a stale flag because it also holds when an older server writes new rules without knowing the columns. Developers get a pointer line only (no rule count, as the task's exact line says).

@@ -131,6 +131,8 @@ const ADDED_COLUMNS: { table: string; column: string; type: string }[] = [
   { table: 'workstreams', column: 'archived_at', type: 'TEXT' },
   { table: 'items', column: 'watched_by', type: 'INTEGER REFERENCES sessions(id)' },
   { table: 'projects', column: 'standing_rules', type: 'TEXT' },
+  { table: 'projects', column: 'standing_rules_summary', type: 'TEXT' },
+  { table: 'projects', column: 'standing_rules_summary_for', type: 'TEXT' },
   { table: 'projects', column: 'code_graph', type: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'projects', column: 'context_limit_tokens', type: 'INTEGER NOT NULL DEFAULT 200000' },
 ];
