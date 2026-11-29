@@ -1,6 +1,6 @@
 # 051 — Fresh start for a big, idle front desk
 
-Goal #141. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/051-front-desk-fresh-start.return.md` on that branch.
+Goal #141. Branch: `worktree-mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start`. Return report: `docs/multi-manager/tasks/051-front-desk-fresh-start.return.md` on that branch.
 Task 045 (improvements workstream) is merged (df36fa2 + 35a91fb). It changed `hooks/register.tsx`: a quiet `model_scorecard` call
 every 5 minutes, new atoms `isModelsOpen`/`modelsBand` (declared in `types/index.d.ts`) and a Models section in the pane; and
 `src/roster/tools-health.ts`: the `restart_developer` override (names the task, single-use). New files `src/roster/tools-scorecard.ts`

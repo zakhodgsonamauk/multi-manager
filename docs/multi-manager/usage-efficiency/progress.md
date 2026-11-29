@@ -84,3 +84,4 @@ Folder: `docs/multi-manager/usage-efficiency/` (status, decisions, progress). Ta
   - Shared folder rules: commit with explicit paths only (git commit -- <paths>); helpers must never checkout/switch/stash/reset in C:\dev\multi-manager.
   - Spend reported so far: $13 (goal total shows $14.50).
 - 2026-11-29 09:20 Fresh start resumed from notes. No items, digest quiet, no timer. #870's 045 still in round 1 (dev #886); 051 stays held until #870 messages that it merged.
+- 2026-11-29 09:05 #870: 045 merged (df36fa2 + 35a91fb). Task 051 notes its register.tsx/tools-health.ts changes (f93efff). Dispatched 051: dev #887 (Sonnet, complexity 4, clarity 4), branch worktree-mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start.
