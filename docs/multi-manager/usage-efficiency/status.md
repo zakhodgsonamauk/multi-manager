@@ -18,10 +18,11 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- 047 Standing rules short form: dev #880, tab mm-multi-manager-usage-efficiency-dev-047-rules-short, branch worktree-mm-multi-manager-usage-efficiency-dev-047-rules-short, round 1.
-- 048 No sleep wake-ups: dev #881, tab mm-multi-manager-usage-efficiency-dev-048-no-sleeps, branch worktree-mm-multi-manager-usage-efficiency-dev-048-no-sleeps, round 1.
+- (none)
 
 ## Merged
+- 048 Stop waking managers with short background sleeps: guard (PreToolUse hook) + waiting bullet in all four briefings (2026-11-29, 1 round). Live check of one background sleep still to do.
+- 047 Standing rules printed once, in short form: `30ca7d9` (2026-11-29, 1 round). No real summary set yet (architect writes the first for Nuclear Option and shows the user).
 - 026 Check-ins that cost nothing when nothing happened: `add9843` (2026-11-24, 3 rounds). The mod asks `manager_digest` in code and starts a turn only on news; no timer in the briefings.
 - 029 Skills through a middle-man: `8b14024` (2026-11-24, 2 rounds). Tabs switch off other plugins and the claude.ai connectors, and `find_skill`/`load_skill` serve skills on demand. Headless runs measured the first turn at 48.4k -> 36.5k tokens, before the keep-list grew. Not yet checked in a real tab.
 - 027 Fresh start for big, idle managers: `02cce66` (2026-11-24, 2 rounds). Two minor review points are carried into 026: the clean-up after a failed kill during idle stop, and the request expiry re-asking. Not yet run in a real tab.
@@ -41,6 +42,6 @@ Findings: `findings.md` in this folder.
 - Q3: the "Other active sessions" line stays as it is. The user's agreed default was to turn it off only if it could be switched off per tab, and claude-context-sync has no per-tab switch.
 
 ## Next
-1. Review 047 and 048 returns.
+1. Live-check the 048 guard in a real session once tabs reload the plugin.
 2. Wait for #870's message that 039 merged, then 049 and 050; 051 after 049.
 3. After merge: write the first standing-rules short form for Nuclear Option and show it to the user; park sessions #863-866.
