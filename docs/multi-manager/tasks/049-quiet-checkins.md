@@ -10,10 +10,10 @@ Task 039 (improvements workstream) is merged (be73b51; it added `doing_now` on `
 
 ## Goal
 Overnight the pane started about 30 check-in turns in the front desk chat. Each one runs the `multi-manager:tick` command
-(`hooks/register.tsx:421-424`), so the whole of `commands/tick.md` plus the digest is printed into the chat, and nearly all of them
+(`hooks/register.tsx:427`, in `runCheckIn` at 411-454), so the whole of `commands/tick.md` plus the digest is printed into the chat, and nearly all of them
 had nothing new for the user. Separately, every architect and project manager sends the front desk "check roster item #N" by
 message after raising an item, although the front desk's pane already finds new items in code (`front_desk_digest`,
-`src/roster/tools-health.ts:158-186`). 407 of the main front desk's 634 message turns did nothing but look.
+registered at `src/roster/tools-health.ts:131`, fingerprint near line 200). 407 of the main front desk's 634 message turns did nothing but look.
 
 After this task:
 - A check-in turn starts only when the model has something to do. News that needs no action (info items, a session that finished
@@ -23,33 +23,40 @@ After this task:
   or are fetched by the model with a tool call.
 - The front desk's reply to a check-in is one or two lines for the user, or nothing visible when there is nothing for the user.
 - Nobody nudges the front desk by message any more. Instead the pane starts a check-in within about a minute when a new `signoff`,
-  `question` or `blocked` item reaches the front desk (it already polls the roster every 15 s, `register.tsx:44`), instead of waiting
+  `question` or `blocked` item reaches the front desk (it already polls the roster every 15 s, `POLL_MS`, `register.tsx:53`), instead of waiting
   for the 10-minute check-in.
 - First find out why the overnight turns fired with nothing new (look at the main front desk's transcript from 2026-11-28 22:00 to
   2026-11-29 08:00: which digest fields changed the fingerprint each time). Fix the fingerprint so those changes no longer count as
-  news. Put what you found in the return report.
+  news. Put what you found in the return report. Likely culprit: the fingerprint includes `a<id>:<action>:<nudges>` (near
+  `tools-health.ts:200`), so every nudge-count change looks new; confirm or rule it out.
 
 How:
-- `runCheckIn` (`hooks/register.tsx:407-432`): submit a short prompt instead of `$.command.run({ command: TICK_COMMAND })`. Keep the
-  turn recognisable as a check-in: `isPanelTick` (`hooks/roster-view.ts:412`) and `CHECK_IN_OPENING` (`src/monitor/transcript.ts:24`)
-  must still match it, or the idle and stuck code will count check-ins as real work.
-- `decideTick` (`hooks/roster-view.ts:454-463`): only action-needing news starts a turn.
+- `runCheckIn` (`hooks/register.tsx:411-454`): submit a short prompt with `$.prompt.submit` (already the fallback at line 433)
+  instead of `$.command.run({ command: TICK_COMMAND })`. The text must not start with "/" and must keep the opening
+  `CHECK_IN_OPENING` matches (`src/monitor/transcript.ts:23`), e.g. "The Multi-Manager check-in is due: 2 new items (#2410 sign-off,
+  #2412 blocked)." `isPanelTick` (`hooks/roster-view.ts:498-500`) today matches only the slash command: change it to also match
+  the new opening, or the idle and stuck code will count check-ins as real work.
+- `decideTick` (`hooks/roster-view.ts:540-549`): only action-needing news starts a turn. Action-needing = a new `signoff`,
+  `question` or `blocked` item addressed to the session; a session whose `recommended_action` newly became `nudge`, `restart` or
+  `report`; a `refresh_due` entry. Not action-needing = `info` and `done` items (they show in the Updates count, 038's `digestLine`,
+  `roster-view.ts:361-365`; a count is enough), nudge-count changes, anything else.
 - `nudge()` / `raise_item` and the answer path (`src/roster/tools.ts:127, 352-384`): no nudge when the item is addressed to the front
   desk; say so in the reply ("the front desk's pane picks this up; no message needed"). Nudges to other sessions stay.
-- Remove the "nudge the front desk" lines from the briefings and commands: `briefings/architect.md:5,60`,
-  `briefings/project-manager.md:44`, `briefings/front-desk.md:5,32-33`, `commands/plan-goal.md:14`, `commands/tick.md:23,35`,
-  `commands/wrap-goal.md:11`, `commands/pm-intake.md:11` (keep nudges to non-front-desk sessions).
+- Reword the "nudge whoever the item is addressed to" lines so they say the front desk needs no message: `briefings/architect.md:60`,
+  `briefings/project-manager.md:44`, `commands/plan-goal.md:14`, `commands/tick.md:32`, `commands/wrap-goal.md:11`,
+  `commands/pm-intake.md:11`. Keep: nudges to other sessions (`commands/tick.md:20,31,38,42`), the answer path's nudge to the
+  raiser (`briefings/front-desk.md:33`), and the pause report nudge (`src/roster/tools-pause.ts:121`, out of scope).
 - Same short-prompt path for architect and project manager check-ins (`manager_digest`), so their tabs stay readable too.
 
 ## Acceptance criteria
-1. Given a check-in whose digest has only info items or no change that needs action, when the pane checks in, then no turn starts and the pane's Updates line shows the news.
-2. Given a new sign-off item for the front desk, when the pane next polls, then a check-in turn starts within about a minute, without any message from the raising session.
+1. Given a check-in whose digest has only info or done items, nudge-count changes, or no change that needs action (as defined above), when the pane checks in, then no turn starts and the pane's Updates line shows the news.
+2. Given a new sign-off item for the front desk, when the pane polls (simulated clock), then a check-in turn starts within two poll cycles (30 s), without any message from the raising session.
 3. Given a check-in turn starts, then the text submitted to the chat is one line naming what is new, and contains neither the tick command's instructions nor the digest JSON.
 4. Given a submitted check-in turn, then `isPanelTick` and the transcript check-in matcher still recognise it (stuck and idle code unchanged in effect).
 5. Given `raise_item` addressed to the front desk, then the reply has no `nudge` and says no message is needed; given one addressed to an architect, then the nudge is unchanged.
-6. Given the overnight front desk transcript, then the return report names the digest fields that caused the empty turns, and a test shows those changes no longer start a turn.
-7. Given the briefings and commands, then no line tells a session to message the front desk about an item.
-8. Given an old roster server (started before this change) under a new pane, then check-ins still work (degrade to today's behaviour, no crash).
+6. Given the overnight front desk transcript, then the return report names the digest fields that caused the empty turns (evidence, not a test); and a test with two synthetic digests differing only in those fields shows no turn starts.
+7. Given the briefings and commands, then no line tells a session to message the front desk about an item; the kept lines listed above remain.
+8. Given an old roster server under a new pane (its digest reply lacks fields this task adds), then missing fields are treated as today's behaviour: check-ins still work, no crash.
 
 ## Tests first
 - `mod-test/pane-items.test.ts` / `mod-test/front-desk-pane.test.tsx`: criteria 1, 2, 3, 8.
@@ -68,6 +75,7 @@ How:
 - Front desk fresh restart (task 051).
 - Pane lanes and the Updates line itself (task 038), the "doing now" line (task 039), the scorecard (task 045).
 - The project manager's or architects' nudges to each other or to developers.
+- `src/roster/tools-pause.ts` (pause report nudges).
 
 ## Live caution
 The user's front desk runs this mod live; a broken check-in silences it. Old roster servers stay running until restart: everything new
