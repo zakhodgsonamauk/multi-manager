@@ -28,7 +28,7 @@ sections 1 and 5). Add the record, read each developer's real cost from its tran
 
 ## Acceptance criteria
 1. Given an older roster database, when the new server opens it, then `quality_events` is created and nothing else changes; an old server keeps working against the same file.
-2. Given a merged task, when `record_outcome` runs, then one row holds the developer's model, complexity, clarity, round, outcome, reviewer id, tokens and cost from its transcript.
+2. Given a merged task, when `record_outcome` runs, then one row holds the developer's model, complexity, clarity, round, outcome, reviewer id, tokens and cost from the transcript of the developer session passed in (that session only). A restarted developer is a new session with its own rows; a task's total cost is the sum over its rows (the scorecard in task 045 sums them).
 3. Given a developer switched from sonnet to opus mid-task, when its outcome is recorded, then the model reflects the ledger (state the rule you chose: last model, or the one that ran longest).
 4. Given a missing or unreadable transcript, when recording, then the row is still written with tokens/cost empty, and the reply says so.
 5. Given a task's first `sent_back`, when recorded, then `seek_guidance` is false; given its second failure (any mix of sent_back, restarted, abandoned), then `seek_guidance` is true with the instruction.

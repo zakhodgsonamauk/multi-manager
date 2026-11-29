@@ -13,12 +13,12 @@ What is known: the launcher passes `-n <name>` (`src/launch/command.ts:119`), ye
 contains Claude Code session variables inherited from the project manager's process, for example `CLAUDE_JOB_DIR=...\jobs\816ad233`
 (the PM's job), `CLAUDE_CODE_CHILD_SESSION=1`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID`, `CLAUDE_CODE_MESSAGING_SOCKET`,
 `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_CODE_CHILD_NOTES_DIR`. The likely cause is that the new tab inherits these from the process
-that launched it and adopts the parent's identity. Confirm the real cause before fixing; if it is something else, fix that instead.
+that launched it and adopts the parent's identity. Confirm the real cause before fixing; if it is something else, fix that instead, inside `src/launch/`. If the fix needs a change outside `src/launch/`, stop and raise a `question` to your architect first.
 
 ## Acceptance criteria
 1. Given a launch spec from a parent session whose environment has the Claude Code per-session variables, when the launch command is built, then the new tab's process gets none of the parent's per-session identity variables (a named list, decided by you after checking which ones carry identity), and still gets `MM_*` variables and the user's normal environment.
 2. Given `-n <name>` and the stripped environment, when the tab starts, then it is reachable by that name. You cannot launch tabs yourself (no windows on the user's screen from tests): the architect checks this with `ListAgents` on the first real launch after the merge. Your part: show the exact command and environment the launcher would now run for a child launch.
-3. Given the front desk launching an architect (no parent Claude variables, or its own), when launched, then behaviour is unchanged.
+3. Rule: every launch strips the launching session's own per-session identity variables, whoever launches (front desk, project manager or architect). Given the front desk launching an architect, when launched, then the architect still gets its own name and all its `MM_*` variables (the front desk's identity is stripped like any other parent's).
 4. Given running sessions that already carry the wrong name, when this merges, then nothing changes for them (no restart forced); new launches get the right name. Say in the report how existing sessions pick it up (a relaunch).
 5. Given the variables to strip, when listed in code, then each has a one-line comment saying why it is per-session.
 
