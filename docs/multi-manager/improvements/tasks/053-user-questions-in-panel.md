@@ -59,3 +59,19 @@ A question waiting on the user must always show in the side panel's "Needs you" 
 - Test summary lines.
 - A text render of the pane with an open front-desk question in "Needs you", which you looked at.
 - The `raise_item` reply (JSON) for the #2434 body showing the warning.
+
+## Gap check answers (2026-11-29, these settle anything vague above)
+1. **Signoff too.** Design 1 applies to both `question` and `signoff` raised by the front desk. Criterion 2 gets a second case: an own `signoff`, answered, also ends `closed` with `nudge_skipped: 'own_question'`.
+2. **Test files.** Roster criteria 1-3: `test/raise-info-nudge.test.ts` (routing and nudge replies; criterion 3's extra assertion goes here: an architect's answered question still returns a nudge naming the architect). Criterion 5: `asksUserToDecide` unit tests in `test/items.test.ts`, plus one `raise_item` reply test in `test/raise-info-nudge.test.ts`.
+3. **Guard cases.** "Sentence" = text split on `.`, `!`, `?` followed by a space or end. A `?` sentence counts only if it contains the whole word "user" or "you"/"your". The bare word "approve" counts only as "approve" or "approval" next to "user"/"you" in the same sentence; "sign off" and "signoff" the same. Required cases:
+   - true: "Please show the user this draft of the standing rules and set them only if they agree."; "Ask the user whether to deploy."; "Can you confirm the new limits?"; "Needs the user's go before merging."; "Does the user approve the plan?"
+   - false: "Task 052 merged, tests pass."; "Done: 3 files changed, you can see the diff in the report."; "Approved plan from #2410 is now in progress."; "Why did the build fail? Logged in progress.md."; "Signed off by the user earlier (#2438); dispatching 053."
+4. **Files that must hold the rule line (all of them, unconditionally):** `briefings/front-desk.md`, `briefings/project-manager.md`, `briefings/architect.md`, `briefings/developer.md`, `commands/tick.md`, `commands/pm-intake.md`, `commands/plan-goal.md`.
+5. **Exact rule line** (with backticks, as it must appear in each file):
+   ``A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.``
+6. **Criterion 7 exact phrases** the briefing test looks for in `briefings/front-desk.md`: "raise_item kind `question`" and "answer_item with their words verbatim".
+7. **Pane criterion 4.** Use the existing fake in `mod-test/front-desk-pane.test.tsx`: `fake.roster.toasts` must not contain "stopped"/"nobody was told"; the answer_item fake returns `{nudge: null, nudge_skipped: 'own_question', note: 'Answer recorded; the front desk has it.'}` and the toast shows that note. The queued pane note is checked the way the existing "Answered #N from the panel" test checks it.
+8. **Tool-description tests are mandatory:** `test/server.test.ts` and `test/plugin-manifest.test.ts` run in every case (design 1 changes the `raise_item`/`answer_item` descriptions).
+9. **Who may answer a front-desk item.** Unchanged rules: any caller `answer_item` allows today may answer; the outcome is the same (stored verbatim, closed, no nudge). No new permission check.
+10. **Evidence.** Paste the pane text render into the return report itself, not a separate file.
+11. **No windows.** Run mod tests only through `scripts/test-mod.ts` (headless); if anything opens on screen, stop and say so in the return report.
