@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { bandLine, buildView, decideTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -253,4 +253,36 @@ test('lanes: Working shows what each session is doing and how long ago; no actio
     'mm-shop-main-dev-002-pay (developer) — idle, 2 h ago',
     'mm-shop-main-dev-003-new (developer) — busy',
   ])
+})
+
+test('three sample digests give three one-line check-in texts', () => {
+  const read = (d: Record<string, unknown>) => readDigest({ quiet: false, paused: false, fingerprint: 'x', ...d })
+  const one = read({ new_items: [{ id: 7, kind: 'question' }], action_keys: ['n7'] })
+  expect(checkInText(one, ['n7'])).toBe('The Multi-Manager check-in is due: 1 new item (#7 question).')
+  const two = read({ act_on: [{ id: 5, name: 'mm-shop-main', action: 'nudge' }], action_keys: ['a5:nudge'] })
+  expect(checkInText(two, ['a5:nudge'])).toBe('The Multi-Manager check-in is due: shop-main nudge.')
+  const three = read({ new_items: [{ id: 1, kind: 'signoff' }], action_keys: ['n1', 'r3'] })
+  expect(checkInText(three, ['n1', 'r3'])).toBe('The Multi-Manager check-in is due: 1 new item (#1 sign-off); refresh due.')
+})
+
+const PLUGIN = { kind: 'plugin', name: 'multi-manager' }
+test('the one-line check-in text is recognised as the panel own check-in; a typed one is not', () => {
+  const text = 'The Multi-Manager check-in is due: 1 new item (#7 question). Digest: front_desk_digest.'
+  expect(isPanelTick({ text, origin: PLUGIN })).toBe(true)
+  expect(isPanelTick({ text: '/multi-manager:tick', origin: PLUGIN })).toBe(true)
+  expect(isPanelTick({ text, origin: { kind: 'composer' } })).toBe(false)
+  expect(isPanelTick({ text: 'hello', origin: PLUGIN })).toBe(false)
+})
+
+test('with action keys only action-needing keys not shown at the last turn start a turn', () => {
+  const d = (over: Record<string, unknown>) => readDigest({ quiet: false, paused: false, fingerprint: 'h', ...over })
+  const first = decideTick(d({ action_keys: ['n1', 'a2:nudge'] }), null)
+  expect(first).toEqual({ action: 'pass-with-digest', fingerprint: 'n1|a2:nudge', fresh: ['n1', 'a2:nudge'] })
+  // Same keys, different hash (a nudge count moved, an info item came): no turn.
+  expect(decideTick(d({ action_keys: ['n1', 'a2:nudge'], fingerprint: 'other' }), 'n1|a2:nudge')).toEqual({ action: 'drop', word: 'nothing new', forgetFingerprint: false, remember: 'n1|a2:nudge' })
+  // A key left: nothing, and it is forgotten so it counts when it returns.
+  expect(decideTick(d({ action_keys: ['n1'] }), 'n1|a2:nudge')).toEqual({ action: 'drop', word: 'nothing new', forgetFingerprint: false, remember: 'n1' })
+  expect(decideTick(d({ action_keys: ['n1', 'a2:nudge'] }), 'n1')).toMatchObject({ action: 'pass-with-digest', fresh: ['a2:nudge'] })
+  // No action_keys (an old roster server): judged by the fingerprint as before.
+  expect(decideTick(d({ fingerprint: 'h' }), 'h')).toEqual({ action: 'drop', word: 'nothing new', forgetFingerprint: false })
 })

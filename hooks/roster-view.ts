@@ -497,8 +497,11 @@ export function isScheduledTick(e: { text: string; origin: { kind: string }; com
 /** The check-in the panel itself starts (`$.command.run`, or the fallback prompt): origin is this plugin, not the timer. */
 export function isPanelTick(e: { text: string; origin: { kind: string; name?: string }; command?: { name: string } }): boolean {
   if (e.origin.kind !== 'plugin' || e.origin.name !== 'multi-manager') return false
-  return e.command?.name === TICK_COMMAND || e.text.trim().split(/\s+/)[0] === `/${TICK_COMMAND}`
+  return e.command?.name === TICK_COMMAND || e.text.trim().split(/\s+/)[0] === `/${TICK_COMMAND}` || e.text.startsWith(CHECK_IN_OPENING)
 }
+
+/** How every check-in line the panel submits begins (the transcript reader matches the same words: src/monitor/transcript.ts). */
+export const CHECK_IN_OPENING = 'The Multi-Manager check-in is due'
 
 /** A `CronCreate` that arms the front desk's old timer: its prompt is the tick command. */
 export function isTickTimerPrompt(prompt: unknown): boolean {
@@ -514,14 +517,21 @@ export const timerNotice = (isManager: boolean): string =>
   `The Multi-Manager panel now runs ${isManager ? 'your' : 'the front desk'} check-ins itself. Call CronList and CronDelete the job whose prompt is /multi-manager:tick; do not arm another. Then carry on with this check-in as usual.`
 
 /** What `front_desk_digest` answers (the parts the pane reads). */
-export type RosterDigest = { quiet: boolean; paused: boolean; fingerprint: string }
+export type RosterDigest = { quiet: boolean; paused: boolean; fingerprint: string; actionKeys?: string[]; newItems?: { id: number; kind: string }[]; actors?: { id: number; name: string; action: string }[] }
 
 /** The digest if it has the expected shape, else undefined (an odd answer lets the tick through). */
 export function readDigest(value: unknown): RosterDigest | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const d = value as Record<string, unknown>
   if (typeof d.quiet !== 'boolean' || typeof d.paused !== 'boolean' || typeof d.fingerprint !== 'string') return undefined
-  return { quiet: d.quiet, paused: d.paused, fingerprint: d.fingerprint }
+  // action_keys is what newer roster servers add; an older server's digest lacks it and is judged as before.
+  const keys = Array.isArray(d.action_keys) && d.action_keys.every(k => typeof k === 'string') ? (d.action_keys as string[]) : undefined
+  const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null) : [])
+  const newItems = rows(d.new_items).flatMap(r => (typeof r.id === 'number' && typeof r.kind === 'string' ? [{ id: r.id, kind: r.kind }] : []))
+  const actors = rows(d.act_on).flatMap(r =>
+    typeof r.id === 'number' && typeof r.name === 'string' && typeof r.action === 'string' ? [{ id: r.id, name: r.name, action: r.action }] : [],
+  )
+  return { quiet: d.quiet, paused: d.paused, fingerprint: d.fingerprint, ...(keys === undefined ? {} : { actionKeys: keys, newItems, actors }) }
 }
 
 /** What the pane says about the last check it swallowed (shown in the band and status line). */
@@ -534,8 +544,8 @@ export type LastCheck = { at: number; word: 'all quiet' | 'nothing new' | 'pause
  */
 export type TickDecision =
   | { action: 'pass' }
-  | { action: 'pass-with-digest'; fingerprint: string }
-  | { action: 'drop'; word: LastCheck['word']; forgetFingerprint: boolean }
+  | { action: 'pass-with-digest'; fingerprint: string; fresh?: string[] }
+  | { action: 'drop'; word: LastCheck['word']; forgetFingerprint: boolean; remember?: string }
 
 export function decideTick(digest: RosterDigest | undefined, lastFingerprint: string | null): TickDecision {
   if (digest === undefined) return { action: 'pass' }
@@ -544,8 +554,45 @@ export function decideTick(digest: RosterDigest | undefined, lastFingerprint: st
   if (digest.paused) return { action: 'drop', word: 'paused', forgetFingerprint: true }
   // Quiet: forget the fingerprint, so trouble that goes and comes back is shown again.
   if (digest.quiet) return { action: 'drop', word: 'all quiet', forgetFingerprint: true }
+  if (digest.actionKeys !== undefined) {
+    // A newer roster server lists only what needs action (new sign-off, question and blocked items, sessions to nudge,
+    // restart or report, a refresh). The remembered text is the keys shown at the last turn: a turn starts only for a key
+    // not in it. Info and done items, nudge counts and sessions that left the list never start one.
+    const shown = new Set(lastFingerprint === null || lastFingerprint === '' ? [] : lastFingerprint.split('|'))
+    const fresh = digest.actionKeys.filter(k => !shown.has(k))
+    const keys = digest.actionKeys.join('|')
+    if (fresh.length === 0) return { action: 'drop', word: 'nothing new', forgetFingerprint: false, remember: keys }
+    return { action: 'pass-with-digest', fingerprint: keys, fresh }
+  }
   if (digest.fingerprint === lastFingerprint) return { action: 'drop', word: 'nothing new', forgetFingerprint: false }
   return { action: 'pass-with-digest', fingerprint: digest.fingerprint }
+}
+
+/**
+ * The one line a check-in turn shows in the chat: what is new, in a few words, never the digest. `fresh` are the action
+ * keys not shown yet ("n2410", "a7:nudge", "r3"); without them (an older roster server, or no digest) it is a generic line.
+ */
+export function checkInText(digest: RosterDigest | undefined, fresh: readonly string[] | undefined): string {
+  if (digest === undefined) return `${CHECK_IN_OPENING}: no digest from the roster, call your digest tool.`
+  if (fresh === undefined) return `${CHECK_IN_OPENING}: something changed, see the digest.`
+  const items = fresh.flatMap(k => {
+    const id = /^n(\d+)$/.exec(k)?.[1]
+    if (id === undefined) return []
+    const kind = digest.newItems?.find(i => i.id === Number(id))?.kind
+    return [`#${id}${kind === undefined ? '' : ` ${kindWord(kind)}`}`]
+  })
+  const shownItems = items.length > 4 ? [...items.slice(0, 4), `+${items.length - 4} more`] : items
+  const parts: string[] = []
+  if (items.length > 0) parts.push(`${items.length} new ${items.length === 1 ? 'item' : 'items'} (${shownItems.join(', ')})`)
+  const actors = fresh.flatMap(k => {
+    const m = /^a(\d+):(\w+)(?::\d+)?$/.exec(k)
+    if (m === null) return []
+    const who = digest.actors?.find(a => a.id === Number(m[1]))?.name ?? `session #${m[1]}`
+    return [`${who.replace(/^mm-/, '')} ${m[2]}`]
+  })
+  if (actors.length > 0) parts.push(actors.length > 3 ? `${actors.slice(0, 3).join(', ')} +${actors.length - 3} more` : actors.join(', '))
+  if (fresh.some(k => /^r\d+$/.test(k))) parts.push('refresh due')
+  return `${CHECK_IN_OPENING}: ${parts.length === 0 ? 'something needs you' : parts.join('; ')}.`
 }
 
 /** "Last check 09:40 — all quiet" (local time). */

@@ -52,6 +52,16 @@ export interface HealthToolOptions {
 }
 
 /** team_health, record_nudge and restart_developer: the stuck-session ladder (nudge, nudge, restart or report). */
+/** One session on the act_on list: its id and rung. A nudge rung keeps its count (each nudge needs its own turn, or the nudge, nudge, escalate ladder would stall); the count of other rungs is not news. */
+function actionKey(a: { id: number; action: string; nudges: number }): string {
+  return a.action === 'nudge' ? `a${a.id}:nudge:${a.nudges}` : `a${a.id}:${a.action}`;
+}
+
+/** Stays the same while the same things need action (nudge counts and notes are not part of it). */
+function actionFingerprint(keys: readonly string[]): string {
+  return createHash('sha1').update([...keys].sort().join('|')).digest('hex').slice(0, 8);
+}
+
 export function registerHealthTools(server: McpServer, ctx: ToolContext, options: HealthToolOptions = {}): void {
   const { db } = ctx;
   const readers = options.readers ?? realActivityReaders();
@@ -158,7 +168,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
     'front_desk_digest',
     {
       description:
-        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) and a fingerprint that stays the same while nothing changes.',
+        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) action_keys (only what needs action: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items) and a fingerprint of those keys that stays the same while they do.',
       inputSchema: { since: z.string().optional().describe('ISO time; only items raised after it are listed') },
     },
     ({ since }) =>
@@ -223,13 +233,18 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
           raised_by: r.raised_by,
           body: r.body.length > 200 ? `${r.body.slice(0, 199)}…` : r.body,
         }));
-        const fingerprint = createHash('sha1')
-          .update([...act_on.map((a) => `a${a.id}:${a.action}:${a.nudges}`), ...idle_past_limit.map((i) => `i${i.id}`), ...refresh_due.map((r) => `r${r.id}`), ...new_items.map((i) => `n${i.id}`)].join('|'))
-          .digest('hex')
-          .slice(0, 8);
+        // What needs action: sessions to nudge, restart or report, a refresh, and new sign-off, question and blocked items.
+        // Info and done items, nudge counts and idle architects are news for the pane's Updates line, not a reason for a
+        // turn: the overnight empty turns came from those (and from sessions flapping in and out of act_on) changing the old hash.
+        const action_keys = [
+          ...act_on.map(actionKey),
+          ...refresh_due.map((r) => `r${r.id}`),
+          ...new_items.filter((i) => i.category === 'action').map((i) => `n${i.id}`),
+        ];
+        const fingerprint = actionFingerprint(action_keys);
         const quiet = act_on.length === 0 && idle_past_limit.length === 0 && refresh_due.length === 0 && new_items.length === 0;
         // Compact on purpose: a quiet answer is about 120 characters.
-        return JSON.stringify({ quiet, paused: isPaused(db), act_on, idle_past_limit, ...(refresh_due.length > 0 ? { refresh_due } : {}), new_items, fingerprint });
+        return JSON.stringify({ quiet, paused: isPaused(db), act_on, idle_past_limit, ...(refresh_due.length > 0 ? { refresh_due } : {}), new_items, action_keys, fingerprint });
       }),
   );
 
@@ -280,12 +295,15 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
           raised_by: r.raised_by,
           body: r.body.length > 200 ? `${r.body.slice(0, 199)}…` : r.body,
         }));
-        const fingerprint = createHash('sha1')
-          .update([...act_on.map((a) => `a${a.id}:${a.action}:${a.nudges}`), ...refresh_due.map((r) => `r${r.id}`), ...new_items.map((i) => `n${i.id}`)].join('|'))
-          .digest('hex')
-          .slice(0, 8);
+        // A manager acts on every item except a note (a done report from a developer is its to review).
+        const action_keys = [
+          ...act_on.map(actionKey),
+          ...refresh_due.map((r) => `r${r.id}`),
+          ...rows.filter((r) => r.kind !== 'info').map((r) => `n${r.id}`),
+        ];
+        const fingerprint = actionFingerprint(action_keys);
         const quiet = act_on.length === 0 && refresh_due.length === 0 && new_items.length === 0;
-        return JSON.stringify({ quiet, paused: isPaused(db, caller.project_id), act_on, ...(refresh_due.length > 0 ? { refresh_due } : {}), new_items, fingerprint });
+        return JSON.stringify({ quiet, paused: isPaused(db, caller.project_id), act_on, ...(refresh_due.length > 0 ? { refresh_due } : {}), new_items, action_keys, fingerprint });
       }),
   );
 

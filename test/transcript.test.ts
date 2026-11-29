@@ -107,6 +107,9 @@ test('a check-in turn the panel started (origin plugin multi-manager) is not the
     toolResult('2026-01-01T12:00:04Z'),
     prompt('2026-01-01T13:00:00Z', {}, 'The Multi-Manager check-in is due. Run the multi-manager:tick command now.'),
     assistant('2026-01-01T13:00:03Z', { input_tokens: 1 }),
+    // The one-line check-in the panel submits since task 049.
+    prompt('2026-01-01T13:30:00Z', {}, 'The Multi-Manager check-in is due: 1 new item (#7 question). Digest: front_desk_digest.'),
+    assistant('2026-01-01T13:30:03Z', { input_tokens: 1 }),
   ].join('\n');
   assert.equal(parseTranscript(text).lastOwnActivityMs, OWN_AT);
 });

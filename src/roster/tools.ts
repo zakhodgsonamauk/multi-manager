@@ -338,7 +338,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'raise_item',
     {
       description:
-        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present). An info item returns nudge null (collected in the front desk digest): send nothing.',
+        'Raise a sign-off, question, blocker, done report or note (the text goes in body). Goes to your parent session unless addressed_to is given; an architect under a project manager sends sign-offs and questions straight to the front desk, and the project manager watches. Then SendMessage the returned nudge (and watcher_nudge, if present). An info item, or any item addressed to the front desk, returns nudge null (the front desk\'s pane picks it up): send no message for it.',
       inputSchema: {
         kind: z.enum(ITEM_KINDS),
         body: z.string().min(1).describe('The text of the item'),
@@ -351,12 +351,22 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
         const item = raiseItem(db, { kind: a.kind, body: a.body, goalId: a.goal_id, raisedBy: currentIdentity(ctx).sessionId, addressedTo: a.addressed_to });
         // A note is collected in the front desk's digest: nobody is pinged for it.
         if (item.kind === 'info') return { item, nudge: null, nudge_skipped: 'collected_in_digest', note: 'Collected in the front desk digest; no message needed.' };
+        const watcher = watcherNudge(ctx, item);
+        // The front desk's pane finds new items itself and starts a check-in within about a minute: no message needed.
+        if (getSession(db, item.addressed_to)?.role === 'front-desk') {
+          return {
+            item,
+            nudge: null,
+            nudge_skipped: 'front_desk_pane',
+            note: "The front desk's pane picks this up; no message needed.",
+            ...(watcher === undefined ? {} : { watcher_nudge: watcher }),
+          };
+        }
         const reply: { item: typeof item; nudge: ReturnType<typeof nudge>; watcher_nudge?: ReturnType<typeof nudge> } = {
           item,
           nudge: nudge(ctx, item.addressed_to, item.id),
         };
         firstNudge(ctx, item.addressed_to, item.id);
-        const watcher = watcherNudge(ctx, item);
         if (watcher !== undefined) reply.watcher_nudge = watcher;
         return reply;
       }),

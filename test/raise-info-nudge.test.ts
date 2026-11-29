@@ -51,7 +51,11 @@ test('raise_item of kind info returns no nudge (collected in the digest); other 
   assert.equal(info.nudge_skipped, 'collected_in_digest');
   assert.equal(info.watcher_nudge, undefined);
   const signoff = (await call('raise_item', { kind: 'signoff', body: 'Plan' })).json();
-  assert.deepEqual(signoff.nudge, { to: desk.name, message: `check roster item #${signoff.item.id}` });
+  // Addressed to the front desk: no message, its pane finds the item (task 049).
+  assert.equal(signoff.item.addressed_to, desk.id);
+  assert.equal(signoff.nudge, null);
+  assert.equal(signoff.nudge_skipped, 'front_desk_pane');
+  assert.match(signoff.note, /no message needed/);
   const done = (await call('raise_item', { kind: 'done', body: 'x' })).json();
   assert.deepEqual(done.nudge, { to: pm.name, message: `check roster item #${done.item.id}` });
 });
@@ -62,4 +66,21 @@ test('status items carry the raiser role, so the pane can file done reports by i
   const status = (await (await as(desk.id, 'front-desk'))('status')).json();
   const roles = [...status.needs_action, ...status.for_information].map((i: Json) => [i.kind, i.raised_by_role]);
   assert.deepEqual(roles, [['done', 'architect']]);
+});
+
+test('an item for the front desk gets no nudge, any kind; one for an architect or project manager keeps its nudge (task 049)', async (t) => {
+  const { desk, pm, arch, as } = await world(t);
+  const fromArch = await as(arch.id, 'architect');
+  for (const kind of ['signoff', 'question', 'blocked', 'done']) {
+    const r = (await fromArch('raise_item', { kind, body: 'x', addressed_to: desk.id })).json();
+    assert.equal(r.nudge, null, kind);
+    assert.equal(r.nudge_skipped, 'front_desk_pane', kind);
+  }
+  // Addressed to the project manager: the nudge stays.
+  const toPm = (await fromArch('raise_item', { kind: 'question', body: 'x', addressed_to: pm.id })).json();
+  assert.deepEqual(toPm.nudge, { to: pm.name, message: `check roster item #${toPm.item.id}` });
+  // A project manager raising to an architect keeps the nudge too.
+  const fromPm = await as(pm.id, 'project-manager');
+  const toArch = (await fromPm('raise_item', { kind: 'question', body: 'x', addressed_to: arch.id })).json();
+  assert.deepEqual(toArch.nudge, { to: arch.name, message: `check roster item #${toArch.item.id}` });
 });

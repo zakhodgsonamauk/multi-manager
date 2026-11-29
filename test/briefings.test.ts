@@ -71,7 +71,7 @@ const required: Record<string, RegExp[]> = {
     /report_spend/,
     /talks to you directly/i,
     /check_in/,
-    /nudge whoever the reply names/i,
+    /pane picks it up, send no message/i,
     /high-level plan/i,
     /click-through/i,
     /UI design and flow/i,
@@ -191,7 +191,7 @@ test('the front desk section of tick.md acts from the digest and names front_des
   const desk = text.slice(text.indexOf('## Front desk'));
   assert.match(desk, /front_desk_digest/);
   assert.match(desk, /Do not call `status` or `team_health` unless/);
-  assert.match(desk, /at most three short lines/i);
+  assert.match(desk, /one or two short lines/i);
   // Items the user has been shown are marked seen, so the next digest leaves them out.
   assert.match(desk, /new_items[^\n]*mark_seen/);
   assert.match(desk, /item_ids/);
@@ -232,4 +232,35 @@ test('every role briefing carries the exact waiting bullet', () => {
   for (const role of ['architect', 'developer', 'project-manager', 'front-desk']) {
     assert.ok(read(role).split('\n').includes(bullet), role);
   }
+});
+
+test('no briefing or command tells a session to message the front desk about an item; kept nudges stay', () => {
+  const root = join(import.meta.dirname, '..');
+  const files = ['briefings/architect.md', 'briefings/project-manager.md', 'commands/plan-goal.md', 'commands/wrap-goal.md', 'commands/pm-intake.md', 'commands/tick.md'];
+  for (const f of files) {
+    const text = readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n');
+    assert.doesNotMatch(text, /nudge whoever the item is addressed to/i, f);
+    assert.doesNotMatch(text, /SendMessage[^\n]*the front desk[^\n]*check roster item/i, f);
+    assert.doesNotMatch(text, /Then `SendMessage` the returned nudge\./, f);
+  }
+  const tick = readFileSync(join(root, 'commands/tick.md'), 'utf8');
+  assert.match(tick, /Are you stuck\? Report via the roster/); // nudges to other sessions stay
+  const desk = readFileSync(join(root, 'briefings/front-desk.md'), 'utf8');
+  assert.match(desk, /Then `SendMessage` the returned nudge \("check roster item #N"\)/); // answer path's nudge to the raiser stays
+});
+
+test('check-in rules say to fetch the digest with a tool call, not that it is in context (task 049 send-back)', () => {
+  const root = join(import.meta.dirname, '..');
+  const rd = (f: string) => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(rd('briefings/architect.md'), /Call `manager_digest` first/);
+  assert.match(rd('briefings/project-manager.md'), /Call `manager_digest` first/);
+  assert.match(rd('briefings/front-desk.md'), /[Cc]all `front_desk_digest` first/);
+  const tick = rd('commands/tick.md');
+  assert.equal(tick.match(/call it first and act from it/g)?.length, 3);
+  assert.doesNotMatch(tick, /is in your context/);
+  assert.doesNotMatch(tick, /hidden context/);
+  // The front desk reports in a short line, not each item verbatim; mark_seen stays.
+  const desk = tick.slice(tick.indexOf('## Front desk'));
+  assert.doesNotMatch(desk, /body quoted verbatim/);
+  assert.match(desk, /new_items[^\n]*short line[^\n]*mark_seen/);
 });

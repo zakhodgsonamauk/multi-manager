@@ -19,6 +19,7 @@ interface Digest {
   act_on: { id: number; action: string }[];
   refresh_due?: { id: number; message: string }[];
   new_items: { id: number; kind: string; body: string }[];
+  action_keys: string[];
   fingerprint: string;
 }
 
@@ -84,10 +85,10 @@ test('an architect digest is not quiet for an item addressed to it, and quiet ag
 
 test('the fingerprint is stable while nothing changes and changes with a new item', async (t) => {
   const { db, arch, call } = setup(t);
-  raiseItem(db, { kind: 'info', body: 'one', addressedTo: arch.id }, new Date(NOW - 5 * MIN));
+  raiseItem(db, { kind: 'done', body: 'one', addressedTo: arch.id }, new Date(NOW - 5 * MIN));
   const a = (await call(arch)).digest.fingerprint;
   assert.equal((await call(arch)).digest.fingerprint, a);
-  raiseItem(db, { kind: 'info', body: 'two', addressedTo: arch.id }, new Date(NOW - MIN));
+  raiseItem(db, { kind: 'done', body: 'two', addressedTo: arch.id }, new Date(NOW - MIN));
   assert.notEqual((await call(arch)).digest.fingerprint, a);
 });
 
@@ -144,4 +145,16 @@ test('a stuck developer gets a new check-in after each nudge and reaches restart
   const third = (await call(arch)).digest;
   assert.notEqual(third.fingerprint, second.fingerprint);
   assert.equal(third.act_on[0].action, 'restart', 'after two nudges a developer escalates to restart');
+});
+
+test('a note changes neither the fingerprint nor action_keys; a done report does (task 049)', async (t) => {
+  const { db, arch, call } = setup(t);
+  const base = (await call(arch)).digest;
+  raiseItem(db, { kind: 'info', body: 'fyi', addressedTo: arch.id }, new Date(NOW - 5 * MIN));
+  const withNote = (await call(arch)).digest;
+  assert.equal(withNote.fingerprint, base.fingerprint);
+  assert.deepEqual(withNote.action_keys, []);
+  const done = raiseItem(db, { kind: 'done', body: 'built', addressedTo: arch.id }, new Date(NOW - 4 * MIN));
+  const withDone = (await call(arch)).digest;
+  assert.deepEqual(withDone.action_keys, [`n${done.id}`]);
 });

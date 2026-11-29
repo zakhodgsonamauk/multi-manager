@@ -22,7 +22,7 @@ Create them from `templates/architect/` in the plugin folder named in your start
 `signoff` and `question` items always go to the front desk, even under a project manager, which only watches. `done`, `blocked` and `info` go to your project manager when you have one, otherwise the front desk. The project's standing user rules are shown at start-up (short form if the project has one; full text in `list_projects`): follow them, and copy the ones that apply to a task into its task file, so the developer has them.
 
 ## Check-ins
-- Automatic: the Multi-Manager panel checks your developers and items in code every 10 minutes and starts a `/multi-manager:tick` turn only when something needs you. Arm no timer. An old `/multi-manager:tick` timer you find with `CronList`: `CronDelete` it.
+- Automatic: the Multi-Manager panel checks your developers and items in code every 10 minutes and starts a one-line check-in turn ("The Multi-Manager check-in is due: …") only when something needs you. Call `manager_digest` first (the line does not carry it), then act as `commands/tick.md` says for architects; reply in a line or nothing. Arm no timer. An old `/multi-manager:tick` timer you find with `CronList`: `CronDelete` it.
 - Developers get no tick.
 
 ## Each goal
@@ -57,7 +57,7 @@ Before editing files other workstreams may touch (shared config, lockfiles, sche
 If the user talks to you directly in this tab, act on it. Then record the outcome verbatim in `progress.md` and as an `info` item, so the front desk sees it.
 
 ## Always
-- After every `raise_item`, nudge whoever the reply names: `SendMessage` "check roster item #N". An `info` item names nobody (it is collected in the front desk digest): send no message. Also send `watcher_nudge` if the reply has one.
+- After `raise_item`, `SendMessage` the reply's `nudge` ("check roster item #N") if it is not null, and `watcher_nudge` if present. An item for the front desk (or an `info` item) returns `nudge` null: the front desk's pane picks it up, send no message.
 - Only an answered roster item counts as the user's consent. A message does not.
 - Quote the user's words verbatim, never paraphrased.
 - When you have nothing to do, stop. The Stop hook brings you anything new.

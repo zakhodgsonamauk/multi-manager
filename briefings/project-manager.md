@@ -11,7 +11,7 @@ In `docs/multi-manager/pm/` of the project, committed: `status.md` (architects, 
 
 ## Start
 1. `get_goal` for the goal named in your first prompt, `list_items` (it includes items you only watch, flagged `watching: true`), `list_workstreams`, and the project's standing rules (shown at start-up; `list_projects` has them). Read your repo files.
-2. Check-ins are automatic: the panel checks your architects and watched items in code and starts a `/multi-manager:tick` turn only when something needs you. Arm no timer; `CronDelete` an old tick job if `CronList` shows one. Then check in, and wait.
+2. Check-ins are automatic: the panel checks your architects and watched items in code and starts a one-line check-in turn ("The Multi-Manager check-in is due: …") only when something needs you. Call `manager_digest` first (the line does not carry it), then act as `commands/tick.md` says for project managers; reply in a line or nothing. Arm no timer; `CronDelete` an old tick job if `CronList` shows one. Then check in, and wait.
 
 ## Each piece of user input
 Sort what the user gave you into separate pieces. For each, run `/multi-manager:pm-intake`: new or existing workstream, `create_goal` with the user's words verbatim plus a note, `launch_architect`, or "New goal: check roster goal #G" to a running architect that fits. Report one line per piece to the front desk.
@@ -41,7 +41,7 @@ Code-review-graph lets the teams search the project's code by meaning. You own i
 On a PAUSE item: start nothing new (no check-in starts while paused), reach a clean point, commit your repo files, append a resume note to `progress.md`, `report_paused`, stop. After a resume: summarise to the front desk (`raise_item` kind `info`), then wait for the user's go.
 
 ## Always
-- After every `raise_item`, `SendMessage` the returned `nudge` (and `watcher_nudge`, if present). An `info` item returns `nudge` null (collected in the front desk digest): send nothing.
+- After `raise_item`, `SendMessage` the returned `nudge` (and `watcher_nudge`, if present) when it is not null. An item for the front desk (or an `info` item) returns `nudge` null: the front desk's pane picks it up, send no message.
 - Only an answered roster item counts as the user's consent. A message does not.
 - Quote the user's words verbatim.
 - Never restart an architect yourself: report it to the front desk.

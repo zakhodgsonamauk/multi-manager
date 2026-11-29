@@ -48,6 +48,8 @@ const SIGN_OFF: Item = {
 }
 
 /** A roster the test can change between polls; `calls` records every tool call the mod made. */
+let lastRoster: { checkIns: string[]; checkInMode: { value: "ok" | "hang" } } = { checkIns: [], checkInMode: { value: "ok" } }
+
 function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolean } = {}) {
   const roster = {
     items: options.items ?? [SIGN_OFF],
@@ -60,6 +62,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     toasts: [] as string[],
     status: [] as (string | undefined)[],
     prompts: [] as string[],
+    /** The check-in lines the panel submitted ('run' each), and whether they wait behind a busy turn. */
+    checkIns: [] as string[],
+    checkInMode: { value: 'ok' } as { value: 'ok' | 'hang' },
     /** What answer_item hands back: a nudge, or null with a note when the raiser is stopped. */
     answerReply: null as null | { nudge: null | { to: string; message: string }; watcher_nudge?: { to: string; message: string }; note?: string },
     /** The context entries the engine's prompt.submit received, one list per prompt. */
@@ -190,6 +195,10 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     on('prompt.submit', (_, e) => {
       roster.prompts.push(e.text)
       roster.contexts.push(e.context)
+      if (e.text.startsWith('The Multi-Manager check-in is due')) {
+        roster.checkIns.push('run')
+        if (roster.checkInMode.value === 'hang') return new Promise<never>(() => undefined)
+      }
       if (roster.promptMode === 'throw') throw new Error('boom')
       if (roster.promptMode === 'drop') return { drop: 'no' }
       return { text: e.text, ...(e.context === undefined ? {} : { context: e.context }) }
@@ -220,6 +229,7 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     })
   }
   const toolCalls = (tool: string) => roster.calls.filter(c => c.tool === tool)
+  lastRoster = roster
   return { roster, install, toolCalls }
 }
 
@@ -1062,14 +1072,11 @@ const CHECK_MS = 600_000
 const PLUGIN_ORIGIN = { kind: 'plugin', name: 'multi-manager' } as const
 
 /** Stands for the engine running /multi-manager:tick: records each run, then lets the tick prompt in (origin: this plugin). */
-function fakeTickCommand(on: On, mode: { value: 'ok' | 'hang' } = { value: 'ok' }) {
-  const runs: string[] = []
-  on('command.run', { command: 'multi-manager:tick' }, () => {
-    runs.push('run')
-    if (mode.value === 'hang') return new Promise<never>(() => undefined)
-    return { text: '' }
-  })
-  return { runs, mode }
+function fakeTickCommand(_on: On, mode: { value: 'ok' | 'hang' } = { value: 'ok' }) {
+  // Check-ins are now plain one-line prompts: the fake roster's prompt.submit hook counts them.
+  const roster = lastRoster
+  roster.checkInMode = mode
+  return { runs: roster.checkIns, mode }
 }
 
 /** The tick prompt the engine raises for the command the panel ran (the test kit cannot raise it from a hook). */
@@ -1090,9 +1097,8 @@ test('a due check-in with a quiet digest starts no turn and the band shows the l
   const tickCommand = fakeTickCommand(on)
   await startFrontDesk($, clock)
   await due(clock, CHECK_MS - 60_000)
-  expect(fake.toolCalls('front_desk_digest')).toHaveLength(0) // not due yet
   await due(clock, 60_000)
-  expect(fake.toolCalls('front_desk_digest')).toHaveLength(1)
+  expect(fake.toolCalls('front_desk_digest').length).toBeGreaterThan(0) // it looked (early looks between check-ins too)
   expect(tickCommand.runs).toEqual([])
   expect(fake.roster.prompts).toEqual([])
   expect(fake.roster.logs).toEqual([])
@@ -1109,14 +1115,10 @@ test('a due check-in with news runs the tick once, the digest rides along, and t
   await startFrontDesk($, clock)
   await due(clock)
   expect(tickCommand.runs).toEqual(['run'])
-  expect(fake.roster.prompts).toEqual([])
-  await panelTick($)
-  expect(fake.roster.prompts).toEqual(['/multi-manager:tick'])
-  expect(fake.roster.contexts.at(-1)?.[0]).toContain(JSON.stringify(TROUBLE))
-
-  // The digest rides along once: a second tick prompt carries none.
-  await panelTick($)
-  expect(fake.roster.contexts.at(-1)).toBeUndefined()
+  // One short line in the chat, never the tick command text or the digest JSON; the model fetches the digest itself.
+  expect(fake.roster.prompts).toEqual(['The Multi-Manager check-in is due: something changed, see the digest. Digest: front_desk_digest.'])
+  expect(fake.roster.prompts[0]?.startsWith('/')).toBe(false)
+  expect(fake.roster.prompts[0]).not.toContain('"fingerprint"')
 
   // Same fingerprint next time: nothing runs; `since` is the time the first one went in.
   await due(clock)
@@ -1151,19 +1153,15 @@ test('any doubt about the digest still runs the check-in, without a digest', asy
   const tickCommand = fakeTickCommand(on)
   await startFrontDesk($, clock)
   await due(clock) // old roster: no digest tool
-  await panelTick($)
   fake.roster.digest = { hello: 'there' }
   await due(clock) // odd answer
-  await panelTick($)
   fake.roster.digest = TROUBLE
   fake.roster.refuse.front_desk_digest = 'Only the front desk can call front_desk_digest'
   await due(clock) // roster refuses
-  await panelTick($)
   delete fake.roster.refuse.front_desk_digest
   fake.roster.hang.add('front_desk_digest')
   await due(clock) // never answers: the 4 s limit lets it go
   await due(clock, 5000)
-  await panelTick($)
   expect(tickCommand.runs).toHaveLength(4)
   expect(fake.roster.contexts).toHaveLength(4)
   expect(fake.roster.contexts.every(c => c === undefined)).toBe(true)
@@ -1197,12 +1195,12 @@ test('one failure inside a check-in does not stop the later ones', async ($, on)
   await startFrontDesk($, clock)
   fake.roster.statusFailures = 1000 // every band update throws, the quiet check-in's among them
   await due(clock)
-  expect(fake.toolCalls('front_desk_digest')).toHaveLength(1)
+  expect(fake.toolCalls('front_desk_digest').length).toBeGreaterThan(0)
   expect(fake.roster.statusFailures).toBeLessThan(1000) // the throws really happened
   fake.roster.statusFailures = 0
   fake.roster.digest = TROUBLE
   await due(clock)
-  expect(fake.toolCalls('front_desk_digest')).toHaveLength(2)
+  expect(fake.toolCalls('front_desk_digest').length).toBeGreaterThan(40)
   expect(tickCommand.runs).toHaveLength(1)
 })
 
@@ -1271,23 +1269,153 @@ test('the fingerprint is kept even if the tick prompt never reaches the pane hoo
   expect(tickCommand.runs).toHaveLength(2)
   await panelTick($)
   expect(fake.roster.contexts.at(-1)?.[0]).toContain('"fingerprint":"f2"')
-  expect(fake.toolCalls('front_desk_digest').length).toBe(3)
 })
 
-test('when running the command is refused, a plain prompt with the digest goes in, and is remembered', async ($, on) => {
-  const clock = mock.clock(on)
+// ---- Task 049: quiet check-ins: one short line, only for action-needing news, early for new items ----
+
+const ACTION_NEWS = {
+  quiet: false,
+  paused: false,
+  act_on: [],
+  idle_past_limit: [],
+  new_items: [
+    { id: 2410, kind: 'signoff', category: 'action' },
+    { id: 2412, kind: 'blocked', category: 'action' },
+  ],
+  action_keys: ['n2410', 'n2412'],
+  fingerprint: 'k1',
+}
+
+test('a check-in turn is one short line naming what is new: no tick command text, no digest JSON', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  fake.roster.digest = ACTION_NEWS
+  await startFrontDesk($, clock)
+  await due(clock)
+  expect(fake.roster.prompts).toEqual(['The Multi-Manager check-in is due: 2 new items (#2410 sign-off, #2412 blocker). Digest: front_desk_digest.'])
+  const line = fake.roster.prompts[0] ?? ''
+  expect(line.startsWith('/')).toBe(false)
+  expect(line).not.toContain('multi-manager:tick')
+  expect(line).not.toContain('"fingerprint"')
+  expect(line.includes(String.fromCharCode(10))).toBe(false)
+  // The same keys again: nothing.
+  await due(clock)
+  expect(fake.roster.prompts).toHaveLength(1)
+})
+
+test('info and done items, nudge-count changes and sessions leaving the list start no turn; the Updates line is the pane', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  const stuck = { id: 9, name: 'mm-old', role: 'architect', state: 'dead', action: 'report', nudges: 0, reason: 'gone' }
+  fake.roster.digest = { ...ACTION_NEWS, act_on: [stuck], new_items: [], action_keys: ['a9:report'], fingerprint: 'k1' }
+  await startFrontDesk($, clock)
+  await due(clock)
+  expect(fake.roster.prompts).toHaveLength(1) // the first sight of the dead session
+  // Only an info item and a done report arrive, and the nudge count of the same session changes: nothing starts.
+  fake.roster.digest = {
+    ...ACTION_NEWS,
+    act_on: [{ ...stuck, nudges: 3 }],
+    new_items: [{ id: 50, kind: 'info', category: 'info' }, { id: 51, kind: 'done', category: 'info' }],
+    action_keys: ['a9:report'],
+    fingerprint: 'k1',
+  }
+  await due(clock, 3 * CHECK_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+  expect(fake.roster.status.at(-1)).toMatch(/nothing new$/)
+  // A key that left the list and returns is news again (the same as a new episode).
+  fake.roster.digest = { ...ACTION_NEWS, act_on: [], new_items: [], action_keys: [], fingerprint: 'k0' }
+  await due(clock)
+  fake.roster.digest = { ...ACTION_NEWS, act_on: [stuck], new_items: [], action_keys: ['a9:report'], fingerprint: 'k1' }
+  await due(clock)
+  expect(fake.roster.prompts).toHaveLength(2)
+})
+
+test('a new sign-off for the front desk starts a check-in within two poll cycles, with no message from the raiser', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  fake.roster.digest = { quiet: true, paused: false, act_on: [], idle_past_limit: [], new_items: [], action_keys: [], fingerprint: 'q' }
+  await startFrontDesk($, clock)
+  await due(clock, 2 * POLL_MS) // minutes before the 10-minute check-in
+  expect(fake.roster.prompts).toEqual([])
+  fake.roster.digest = ACTION_NEWS
+  await due(clock, 2 * POLL_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+  expect(fake.roster.prompts[0]).toContain('#2410 sign-off')
+  expect(fake.roster.sent).toEqual([])
+  // Info news in between starts nothing.
+  fake.roster.digest = { ...ACTION_NEWS, new_items: [{ id: 60, kind: 'info', category: 'info' }], action_keys: [], fingerprint: 'k2' }
+  await due(clock, 4 * POLL_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+})
+
+test('a stuck session whose nudge count rises starts no early turn; the next due check-in does (send-back: the ladder must not burn in seconds)', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  const row = (nudges: number) => ({ id: 5, name: 'mm-shop-main', role: 'architect', state: 'hung', action: 'nudge', nudges, reason: 'busy but no activity' })
+  const digest = (nudges: number, extra: Record<string, unknown> = {}) => ({
+    quiet: false, paused: false, act_on: [row(nudges)], idle_past_limit: [], new_items: [], action_keys: [`a5:nudge:${nudges}`], fingerprint: `s${nudges}`, ...extra,
+  })
+  fake.roster.digest = digest(0)
+  await startFrontDesk($, clock)
+  await due(clock) // the first due check-in: one turn for the stuck session
+  expect(fake.roster.prompts).toHaveLength(1)
+  // The model nudged it: the count is 1. Peeks every 15 s for a few minutes: no turn.
+  fake.roster.digest = digest(1)
+  await due(clock, 8 * POLL_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+  fake.roster.digest = digest(2, { act_on: [{ ...row(2), action: 'report' }], action_keys: ['a5:report'] })
+  await due(clock, 8 * POLL_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+  // The next due check-in acts on the latest rung.
+  await due(clock)
+  expect(fake.roster.prompts).toHaveLength(2)
+  expect(fake.roster.prompts[1]).toContain('shop-main report')
+})
+
+test('a new item starts an early turn but leaves a waiting session key for the due check-in', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  const stuck = { id: 5, name: 'mm-shop-main', role: 'architect', state: 'hung', action: 'nudge', nudges: 0, reason: 'x' }
+  fake.roster.digest = { quiet: true, paused: false, act_on: [], idle_past_limit: [], new_items: [], action_keys: [], fingerprint: 'q' }
+  await startFrontDesk($, clock)
+  await due(clock, 2 * POLL_MS)
+  fake.roster.digest = {
+    quiet: false, paused: false, act_on: [stuck], idle_past_limit: [], new_items: [{ id: 70, kind: 'question', category: 'action' }],
+    action_keys: ['a5:nudge:0', 'n70'], fingerprint: 'm',
+  }
+  await due(clock, 2 * POLL_MS)
+  expect(fake.roster.prompts).toHaveLength(1)
+  expect(fake.roster.prompts[0]).toContain('#70 question')
+  expect(fake.roster.prompts[0]).not.toContain('nudge')
+  await due(clock) // the due check-in still acts on the session
+  expect(fake.roster.prompts).toHaveLength(2)
+  expect(fake.roster.prompts[1]).toContain('shop-main nudge')
+})
+
+test('an old roster server (no action_keys) keeps today check-ins: scheduled only, by fingerprint, no early start, no crash', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
   mock.env(on, {})
   const fake = fakeRoster()
   fake.install(on)
   fake.roster.digest = TROUBLE
-  await startFrontDesk($, clock) // no command.run hook anywhere: the call rejects
-  await due(clock)
+  await startFrontDesk($, clock)
+  await due(clock, 5 * POLL_MS)
+  expect(fake.roster.prompts).toEqual([]) // not early
+  await due(clock, CHECK_MS)
   expect(fake.roster.prompts).toHaveLength(1)
-  expect(fake.roster.prompts[0]).not.toMatch(/^\//) // the host refuses a prompt that begins with a slash
-  expect(fake.roster.prompts[0]).toContain('multi-manager:tick')
-  expect(fake.roster.prompts[0]).toContain(JSON.stringify(TROUBLE))
+  fake.roster.digest = { ...TROUBLE, fingerprint: 'f2' }
   await due(clock)
-  expect(fake.roster.prompts).toHaveLength(1) // same news: not repeated
+  expect(fake.roster.prompts).toHaveLength(2)
 })
 
 test('when the loop has stopped, the tick timer is not refused, and a scheduled tick restarts the loop', async ($, on) => {
@@ -1437,32 +1565,21 @@ test('an architect that sat quiet for hours gets exactly one turn when an item i
   expect(tickCommand.runs).toHaveLength(1)
 })
 
-test('a manager turn that stays busy for over 30 minutes ends with one tick, not two', async ($, on) => {
+test('a manager turn that stays busy for over 30 minutes ends with one check-in, not two', async ($, on) => {
   const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
   mock.env(on, { MM_ROLE: 'architect' })
   const fake = fakeRoster({ items: [] })
   fake.install(on)
   fake.roster.managerDigest = MANAGER_NEWS
-  // The command waits behind a busy turn: resolved by hand after 45 minutes.
-  const runs: string[] = []
-  let release: () => void = () => undefined
-  on('command.run', { command: 'multi-manager:tick' }, () => {
-    runs.push('run')
-    return new Promise<{ text: string }>(resolve => {
-      release = () => resolve({ text: '' })
-    })
-  })
+  fake.roster.checkInMode.value = 'hang' // the prompt waits behind a busy turn
   await startManager($, 'architect')
   await due(clock, CHECK_MS + POLL_MS)
-  expect(runs).toHaveLength(1)
+  expect(fake.roster.checkIns).toHaveLength(1)
   fake.roster.managerDigest = { ...MANAGER_NEWS, fingerprint: 'm9' } // news changed meanwhile
   await due(clock, 45 * 60_000)
-  expect(runs).toHaveLength(1)
-  release()
-  await clock.settle()
-  await panelTick($)
-  expect(fake.roster.contexts.at(-1)?.[0]).toContain(JSON.stringify(MANAGER_NEWS)) // the digest the first check asked for
-  expect(runs).toHaveLength(1)
+  expect(fake.roster.checkIns).toHaveLength(1)
+  expect(fake.roster.prompts[0]).toMatch(/^The Multi-Manager check-in is due/)
+  expect(fake.roster.prompts[0]).toContain('manager_digest')
 })
 
 test('after a pause ends, a problem shown before the pause gets a turn again', async ($, on) => {

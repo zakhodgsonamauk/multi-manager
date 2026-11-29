@@ -20,7 +20,7 @@ function num(v: unknown): number {
 }
 
 /** Fallback only: the OPENING words of a check-in turn the panel starts (the tick command, or the plain prompt it falls back to). */
-const CHECK_IN_OPENING = /^\s*(<command-(message|name)>\/?multi-manager:tick|The Multi-Manager check-in is due\.)/;
+const CHECK_IN_OPENING = /^\s*(<command-(message|name)>\/?multi-manager:tick|The Multi-Manager check-in is due[.:])/;
 
 /**
  * The first line of a turn the Multi-Manager panel (or the timer) started to run a check-in. Matched on the line's

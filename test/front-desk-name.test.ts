@@ -22,8 +22,7 @@ function text(result: unknown): string {
 
 /**
  * Runs a roster server in a temp folder with the given MM_FRONT_DESK_NAME (or none) and no other MM_ variable,
- * calls start_front_desk, then raises an item to the front desk: returns the name it was given and the name
- * that item's nudge would message.
+ * calls start_front_desk, then raises an item to the front desk: returns the name it was given.
  */
 async function deskAndNudge(t: TestContext, deskName: string | undefined, args: Record<string, unknown> = {}) {
   const dir = tempDir(t);
@@ -44,23 +43,23 @@ async function deskAndNudge(t: TestContext, deskName: string | undefined, args: 
     const started = await call('start_front_desk', args);
     const you = /## You are roster session #(\d+) \(([^)]+)\)/.exec(started);
     assert.ok(you, started);
-    const raised = JSON.parse(await call('raise_item', { kind: 'info', body: 'hello', addressed_to: Number(you[1]) })) as {
-      nudge: { to: string | null };
-    };
-    return { shown: you[2], nudgeTo: raised.nudge.to };
+    // An item for the front desk is not nudged any more (its pane finds it): the reply says so.
+    const raised = JSON.parse(await call('raise_item', { kind: 'question', body: 'hello', addressed_to: Number(you[1]) })) as { nudge: null; nudge_skipped: string };
+    assert.deepEqual([raised.nudge, raised.nudge_skipped], [null, 'front_desk_pane']);
+    return { shown: you[2] };
   } finally {
     await client.close();
   }
 }
 
-test('start_front_desk with no name uses MM_FRONT_DESK_NAME, and a nudge to the front desk names it', async (t) => {
-  assert.deepEqual(await deskAndNudge(t, CLUSTER_DESK), { shown: CLUSTER_DESK, nudgeTo: CLUSTER_DESK });
+test('start_front_desk with no name uses MM_FRONT_DESK_NAME', async (t) => {
+  assert.deepEqual(await deskAndNudge(t, CLUSTER_DESK), { shown: CLUSTER_DESK });
 });
 
 test('start_front_desk with no name and no MM_FRONT_DESK_NAME uses mm-front-desk', async (t) => {
-  assert.deepEqual(await deskAndNudge(t, undefined), { shown: 'mm-front-desk', nudgeTo: 'mm-front-desk' });
+  assert.deepEqual(await deskAndNudge(t, undefined), { shown: 'mm-front-desk' });
 });
 
 test('an explicit name still wins over MM_FRONT_DESK_NAME', async (t) => {
-  assert.deepEqual(await deskAndNudge(t, CLUSTER_DESK, { name: 'mm-desk-by-hand' }), { shown: 'mm-desk-by-hand', nudgeTo: 'mm-desk-by-hand' });
+  assert.deepEqual(await deskAndNudge(t, CLUSTER_DESK, { name: 'mm-desk-by-hand' }), { shown: 'mm-desk-by-hand' });
 });

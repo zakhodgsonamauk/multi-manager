@@ -20,6 +20,7 @@ interface Digest {
   act_on: { id: number; action: string }[];
   idle_past_limit: { id: number; idle_minutes: number }[];
   new_items: { id: number; kind: string; category: string; body: string }[];
+  action_keys: string[];
   fingerprint: string;
 }
 
@@ -86,10 +87,13 @@ test('since filters new_items; the fingerprint is stable and changes when an ite
   assert.equal(first.new_items[0].body.length <= 200, true);
   assert.equal((await call({ since: new Date(NOW - 30 * MIN).toISOString() })).digest.new_items.length, 0);
   assert.equal((await call()).digest.fingerprint, first.fingerprint);
+  // A note is not action: it shows in new_items (and the pane's Updates line) but the fingerprint stays.
   raiseItem(db, { kind: 'info', body: 'fyi', addressedTo: desk.id }, new Date(NOW - 5 * MIN));
   const second = (await call()).digest;
-  assert.notEqual(second.fingerprint, first.fingerprint);
-  assert.equal((await call({ since: new Date(NOW - 30 * MIN).toISOString() })).digest.new_items.length, 1);
+  assert.equal(second.fingerprint, first.fingerprint);
+  raiseItem(db, { kind: 'blocked', body: 'stuck', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
+  assert.notEqual((await call()).digest.fingerprint, first.fingerprint);
+  assert.equal((await call({ since: new Date(NOW - 30 * MIN).toISOString() })).digest.new_items.length, 2);
 });
 
 test('a caller that is not the front desk is refused', async (t) => {
@@ -153,4 +157,30 @@ test('the pane lane data (team_health developer_sessions) does not change the fi
   const lines = health.sessions[0]!.developer_sessions;
   assert.deepEqual(lines.map((d) => [d.name, d.review?.item_id, d.review?.minutes_waiting]), [['mm-alpha-main-dev-001-x', done.id, 8]]);
   assert.equal((await call()).digest.fingerprint, before);
+});
+
+test('two digests that differ only in info or done items share a fingerprint and action_keys (task 049)', async (t) => {
+  const { db, desk, main, arch, call, setStatus, ctx } = setup(t);
+  createGoal(db, { workstreamId: main.id, text: 'in flight' });
+  // Dead architect: a report row, which never clears by itself.
+  setStatus('busy', 90);
+  const a = (await call()).digest;
+  assert.deepEqual(a.action_keys, [`a${arch.id}:nudge:0`]);
+  raiseItem(db, { kind: 'info', body: 'fyi', addressedTo: desk.id }, new Date(NOW - 5 * MIN));
+  raiseItem(db, { kind: 'done', body: 'built', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
+  const b = (await call()).digest;
+  assert.equal(b.new_items.length, 2);
+  assert.deepEqual(b.action_keys, a.action_keys);
+  assert.equal(b.fingerprint, a.fingerprint);
+  assert.equal(b.quiet, false);
+  void ctx;
+});
+
+test('the keys name a new sign-off, question or blocker, a refresh and each nudge rung, and nothing else', async (t) => {
+  const { db, desk, call } = setup(t);
+  const signoff = raiseItem(db, { kind: 'signoff', body: 'plan', addressedTo: desk.id }, new Date(NOW - 5 * MIN));
+  const question = raiseItem(db, { kind: 'question', body: 'q', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
+  raiseItem(db, { kind: 'done', body: 'd', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
+  const digest = (await call()).digest;
+  assert.deepEqual(digest.action_keys, [`n${signoff.id}`, `n${question.id}`]);
 });

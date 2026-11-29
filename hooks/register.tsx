@@ -21,6 +21,7 @@ import {
   digestLine,
   reviewLine,
   workLine,
+  checkInText,
   decideTick,
   digestContext,
   dueToasts,
@@ -37,7 +38,6 @@ import {
   readDigest,
   recentLine,
   rosterJson,
-  TICK_COMMAND,
   timerNotice,
   timerRefusal,
   type LastCheck,
@@ -397,78 +397,99 @@ const fetchDigest = async ($: Engine, tool: string, previous: { at: number } | n
 }
 
 /** A quiet check-in: the band says when it ran, nothing reaches the chat. */
-const noteQuietCheck = async ($: Engine, decision: { word: LastCheck['word']; forgetFingerprint: boolean }, at: number, previous: { at: number } | null): Promise<void> => {
+const noteQuietCheck = async ($: Engine, decision: { word: LastCheck['word']; forgetFingerprint: boolean; remember?: string }, at: number, previous: { at: number; fingerprint: string } | null): Promise<void> => {
   await update($, lastCheck, (): LastCheck => ({ at, word: decision.word }))
   // Forget the fingerprint but keep the time: `since` still holds back items the user has already been shown.
   if (decision.forgetFingerprint && previous !== null) await update($, lastTick, () => ({ fingerprint: '', at: previous.at }))
+  // Action keys that left the list are forgotten too, so one that comes back counts as news again.
+  else if (decision.remember !== undefined && previous !== null && decision.remember !== previous.fingerprint) await update($, lastTick, () => ({ fingerprint: decision.remember ?? '', at: previous.at }))
   $.ui.status(bandLine(await read($, viewAtom), await read($, lastCheck)))
 }
 
 /**
  * One check-in, run by the panel. A quiet one stops here (band only, no turn, nothing in the chat). One with news (or any
- * doubt) starts the check-in turn with /multi-manager:tick; the digest rides along in the prompt.submit hook.
+ * doubt) starts a turn with one short line in the chat; the model fetches the digest by tool call.
+ * An early one (a new item arrived between check-ins) stays completely silent when there is no action-needing news.
+ * Returns true when a turn was started.
  */
-const runCheckIn = async ($: Engine, tool: string): Promise<void> => {
+const runCheckIn = async ($: Engine, tool: string, isEarly = false): Promise<boolean> => {
   const asked = await $.clock.now()
   const previous = await read($, lastTick)
   const got = await fetchDigest($, tool, previous)
   pendingDigest = undefined
+  let line: string
   if (got !== undefined) {
-    const decision = decideTick(readDigest(got.digest), previous?.fingerprint ?? null)
+    const digest = readDigest(got.digest)
+    let decision = decideTick(digest, previous?.fingerprint ?? null)
+    if (isEarly) {
+      // Between check-ins only a new item (sign-off, question, blocked: the "n" keys) starts a turn. A session's rung (a nudge
+      // count rising, restart, report) and a refresh wait for the 10-minute check-in: peeking every 15 s would burn the whole
+      // nudge ladder in seconds. The other keys stay unshown, so that check-in still acts on them.
+      if (decision.action !== 'pass-with-digest' || decision.fresh === undefined) return false
+      const items = decision.fresh.filter(k => /^n[0-9]+$/.test(k))
+      if (items.length === 0) return false
+      const shown = previous === null || previous.fingerprint === '' ? [] : previous.fingerprint.split('|')
+      decision = { action: 'pass-with-digest', fingerprint: [...shown, ...items].join('|'), fresh: items }
+    }
     if (decision.action === 'drop') {
       await noteQuietCheck($, decision, got.asked, previous)
-      return
+      return false
     }
     if (decision.action === 'pass-with-digest') pendingDigest = { digest: got.digest, fingerprint: decision.fingerprint, at: got.asked, isRecorded: false }
+    line = checkInText(digest, decision.action === 'pass-with-digest' ? decision.fresh : undefined)
+  } else {
+    if (isEarly) return false
+    line = checkInText(undefined, undefined)
   }
+  let isStarted = false
   try {
-    // Resolves when the command has run; the caller's guard holds until then.
+    // Resolves when the prompt has gone in; the caller's guard holds until then. One short line: the digest is a tool call
+    // and the rules are in the role briefing, so the chat stays readable. It never starts with "/".
     commandAskedAt = asked
-    await $.command.run({ command: TICK_COMMAND })
+    // The engine does not run this plugin's own prompt.submit hook for it, so the digest cannot ride along as context: the
+    // model fetches it with one tool call, named in the line.
+    await $.prompt.submit({ text: `${line} Digest: ${tool}.` })
+    isStarted = true
   } catch {
-    // Stop, a host limit or an unknown name: ask for the same thing as a plain prompt. The host refuses a prompt that
-    // begins with "/" (it would run a command as the user), so the words come first and the digest goes in the text.
-    try {
-      const digestText = pendingDigest === undefined ? '' : ` ${digestContext(pendingDigest.digest)}`
-      await $.prompt.submit({
-        text: `The Multi-Manager check-in is due. Run the ${TICK_COMMAND} command now (the Skill tool, skill "${TICK_COMMAND}").${digestText}`,
-      })
-      if (pendingDigest !== undefined) pendingDigest.isDigestSent = true
-    } catch {
-      pendingDigest = undefined
-    }
+    pendingDigest = undefined
   } finally {
-    // Only this command's own mark: a lost earlier one that resolves late must not clear a newer one's.
+    // Only this check-in's own mark: a lost earlier one that resolves late must not clear a newer one's.
     if (commandAskedAt === asked) commandAskedAt = undefined
   }
-  // The tick prompt may never reach our own prompt.submit hook: once the command has run, record what was shown
+  // The prompt may never reach our own prompt.submit hook: once it has gone in, record what was shown
   // (written once; the stash stays so the hook can still attach the digest if it runs later).
   const stash = pendingDigest
-  if (stash !== undefined && !stash.isRecorded) {
+  if (isStarted && stash !== undefined && !stash.isRecorded) {
     stash.isRecorded = true
     await update($, lastTick, () => ({ fingerprint: stash.fingerprint, at: stash.at }))
     await update($, lastCheck, () => null)
   }
-  // The fallback prompt carried the digest in its own text: nothing is left for the hook to attach.
-  if (stash?.isDigestSent === true) pendingDigest = undefined
+  return isStarted
 }
 
-/** Called every 15 s from the poll loop. Starts the front desk's check-in when it is due; never throws, never stacks. */
+/**
+ * Called every 15 s from the poll loop. Starts a check-in when one is due (every 10 minutes), and, for the front desk,
+ * also between check-ins when a new sign-off, question or blocker has arrived (nobody messages the front desk about
+ * items any more). Never throws, never stacks.
+ */
 const maybeCheckIn = async ($: Engine): Promise<void> => {
   try {
     const tool = await digestTool($)
     if (tool === undefined) return
     const now = await $.clock.now()
     nextCheckIn ??= now + CHECK_IN_MS
-    if (now < nextCheckIn) return
-    // One whose command has not run yet (queued behind a long busy turn) is not doubled, until it is taken as lost.
+    const isDue = now >= nextCheckIn
+    // Between check-ins only the front desk looks (its digest call is a local roster call, no model turn).
+    if (!isDue && tool !== 'front_desk_digest') return
+    // One whose prompt has not gone in yet (queued behind a long busy turn) is not doubled, until it is taken as lost.
     if (commandAskedAt !== undefined && now - commandAskedAt < COMMAND_LOST_MS) return
     // One the panel started has not finished: wait, unless it has been silent past the limit.
     if (checkInStartedAt !== undefined && now - checkInStartedAt < CHECK_IN_PENDING_MAX_MS) return
-    nextCheckIn = now + CHECK_IN_MS
+    if (isDue) nextCheckIn = now + CHECK_IN_MS
     checkInStartedAt = now
     try {
-      await runCheckIn($, tool)
+      const isStarted = await runCheckIn($, tool, !isDue)
+      if (isStarted && !isDue) nextCheckIn = now + CHECK_IN_MS
     } finally {
       if (checkInStartedAt === now) checkInStartedAt = undefined
     }

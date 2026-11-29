@@ -43,14 +43,15 @@ async function world(t: TestContext) {
   return { db, desk, alpha, pm, arch, betaPm, as };
 }
 
-test('raise_item reply for a watched sign-off nudges the front desk and the project manager', async (t) => {
+test('raise_item reply for a watched sign-off sends no nudge to the front desk (its pane finds it)', async (t) => {
   const { desk, pm, arch, as } = await world(t);
   const call = await as(arch.id, 'architect');
   const reply = (await call('raise_item', { kind: 'signoff', body: 'Plan' })).json();
   console.log(JSON.stringify(reply, null, 2));
   assert.equal(reply.item.addressed_to, desk.id);
   assert.equal(reply.item.watched_by, pm.id);
-  assert.deepEqual(reply.nudge, { to: desk.name, message: `check roster item #${reply.item.id}` });
+  assert.equal(reply.nudge, null);
+  assert.equal(reply.nudge_skipped, 'front_desk_pane');
   // a project manager only watches sign-offs and questions: no nudge for it
   assert.equal(reply.watcher_nudge, undefined);
   const q = (await call('raise_item', { kind: 'question', body: 'Q?' })).json();
