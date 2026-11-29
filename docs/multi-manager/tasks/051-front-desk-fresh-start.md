@@ -82,3 +82,9 @@ when done.
 ## Evidence required
 - Test summary lines.
 - The spike result: what the test kit showed for `$.command.run({ command: 'clear' })`, with the typings line.
+
+## Send-back round 1 (2026-11-29)
+1. Refused clear loops. `hooks/register.tsx` ~595-598: when `runCommand($, 'clear')` fails, `finish` runs, `requested_at` is already NULL and no expiry is stored, so on the next 15 s tick `decideFreshStart` asks for a note again: note, refused clear, note, refused clear, forever. Fix: a refused clear stores the expiry (the `expire` action), so no new request for 2 hours. Test: refused clear, then later ticks, then no second note line within 2 hours.
+2. Blank front desk if the flag is lost. The real front desk has no `MM_ROLE`; `isFrontDesk` is a `$.state` atom set by `activate`. If that atom is reset by the clear, or the inline start command fails, `maybeFreshStart` returns early (~565) and nothing ever sends the start command; the desk stays blank until the user types. Fix: the pending-mark path must not depend on `isFrontDesk`. When the pane finds no front-desk flag, it asks `front_desk_fresh_start` (the roster answers only the front desk) and, if a pending mark is set, sends the start command once. Also send the start command again on the next tick if the inline one failed (the mark already allows a retry for 10 minutes). Tests: atom reset after clear with the pending mark set, then the start command is sent once; inline start fails, then it is retried on the next tick, once.
+3. Start-text size test (`test/front-desk-start.test.ts`, 25,000 characters). Main is already over (26,394) from other work. Architect's decision: raise the cap to 27,500 in that test, with a comment naming task 051 and this decision; keep your briefing lines as short as they can be. The test must pass.
+Update the return report and raise done again.

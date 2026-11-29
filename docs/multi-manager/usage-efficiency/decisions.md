@@ -102,3 +102,6 @@ Two additive columns: `standing_rules_summary` and `standing_rules_summary_for` 
 
 ## 2026-11-29 09:10 Pane order with improvements architect #888 (goal #143)
 #888's task 052 (pane collapse/show, hidden count, idle folding) edits hooks/register.tsx, hooks/roster-view.ts and src/roster/status.ts. Agreed: 052 dispatches only after 051 merges; I message mm-multi-manager-improvements when 051 merges; no further pane edits from this workstream until 052 merges.
+
+## 2026-11-29 09:16 Front desk start-text cap raised to 27,500 characters (task 051)
+`test/front-desk-start.test.ts` caps the whole start_front_desk text at 25,000 characters; main was already at 26,394 from other workstreams' briefing growth, so the test failed for everyone. 051 adds about 570 characters. Raised the cap to 27,500 rather than trimming other workstreams' briefing text inside this task. Alternative (trim the briefing back under 25,000) left for a later tidy-up.
