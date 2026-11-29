@@ -18,7 +18,7 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- 049 Quiet check-ins, no message nudges to the front desk: dev #884, tab mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, branch worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, round 1.
+- 049 Quiet check-ins, no message nudges to the front desk: dev #884, tab mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, branch worktree-mm-multi-manager-usage-efficiency-dev-049-quiet-checkins, round 2 (sent back 2026-11-29: early peek burns the nudge ladder; briefings say digest is in context).
 
 ## Merged
 - 050 Fewer false alarms: `35b5ca2` (2026-11-29, 1 round). park_session/unpark_session are front desk / project manager tools; sessions #863-866 still to be parked by one of them once its roster server has the new tools.
