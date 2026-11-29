@@ -4,7 +4,7 @@ Live handover for workstream `improvements`. A fresh architect resumes from this
 Updated: 2026-11-29 08:25
 
 ## Current goal
-Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: in-progress.
+Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
 Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: in-progress (signed off 2026-11-29, item #2410, "approve").
@@ -31,4 +31,4 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 - none
 
 ## Next
-Review returns as they come. Goal #140 sign-off pending (#2410). Usage-efficiency #877 told 039 is merged; 045 waits for their pane change (b). Goal #136 tasks all merged: wrap it.
+Review returns as they come. Goal #140 sign-off pending (#2410). Usage-efficiency #877 told 039 is merged; 045 waits for their pane change (b). Goal #136 done. Owed: screenshot of the live pane once the front desk restarts; ListAgents name check (043) on a launch from a fresh roster connection.
