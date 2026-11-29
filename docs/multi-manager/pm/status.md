@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29 08:08
 
-Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Running: architect #877 usage-efficiency (goal #141 + #139 folded in; tasks 047-051), architect #888 improvements (goal #143 for #142: pane Collapse/Show and clutter; plan first). Overlap: both touch pane/digest code, order agreed between them.
+Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Goals #136, #139, #140, #141 done. Running: architect #888 improvements (goal #143 for #142: task 052 pane Collapse/Show, in flight). Later with the user's go: re-measure from 2026-11-30.
 
 ## Architects
 - #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
