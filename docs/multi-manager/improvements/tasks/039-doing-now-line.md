@@ -72,3 +72,12 @@ them at once, on every tool call. Keep the handler wrapped so it can never throw
 - Test summary lines.
 - A short timing note: the cost added to one tool call on the recording path (measured, not guessed).
 - A text render or screenshot of the pane's Working lane with action lines, which you looked at.
+
+## Send-back round 1 (2026-11-29)
+The brief's "trailing write" asked for something a short-lived hook process can only do by sleeping. That was the architect's mistake; it is withdrawn. New rule replacing the 5-second throttle and trailing write (criteria 1 and 3 change accordingly):
+1. `src/roster/activity-log.ts:~178` (`await deps.sleep(...)`): remove the sleep and the waiter entirely. No hook process may wait. Each hook call does one read of the session's `session_activity` row and writes only when the action text differs from the stored text, or the stored time is 60+ seconds old. Then exits. Criterion 1 becomes "immediately"; criterion 3 becomes "20 calls with the same text inside 60 seconds → one write; a changed text always writes".
+2. Remove the temp-file throttle state (`mm-activity-<id>.json` in the temp folder) and its read-modify-write race (old lines ~165-185). The database row is the only state.
+3. `relPath` for a path outside the session's folder: use the file's base name, never an absolute path (it can carry a user name).
+4. Missing tests: the Stop hook writing "idle" (`src/hooks/stop.ts`); a `test/hooks-config.test.ts` assertion of the `PreToolUse` entry's exact shape (`command` node, script path, `async: true`, timeout); the stuck body without any recorded action.
+5. In the return report, state the measured cost per tool call for a session WITHOUT `MM_SESSION_ID` (node start plus the guard), since every session with this plugin runs the hook.
+Update the return report and raise done again.
