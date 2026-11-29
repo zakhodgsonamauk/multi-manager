@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `usage-efficiency`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 09:05
+Updated: 2026-11-29 09:25
 
 ## Current goal
 Roster goal #141: build token-saving suggestions 1, 3, 4, 5, 6 from findings.md ("Re-measure after go-live") plus goal #139 (check-ins quiet in the chat, "parked" state). State: in progress. Plan signed off 2026-11-29, item #2413 ("go").
@@ -18,9 +18,10 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- 051 Front desk fresh start: dev #887 (Sonnet, 4/4), tab mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start, branch `worktree-mm-multi-manager-usage-efficiency-dev-051-fd-fresh-start`. Dispatched 2026-11-29 09:05. Send-back round 1 (09:19).
+- (none)
 
 ## Merged
+- 051 Front desk fresh start: `277a5e5` (2026-11-29, 2 rounds, one fix at merge: the handover note is tied to a cleared_at mark). Clearing a real conversation from the pane is unverified live; any failure means no clear.
 - 049 Check-ins out of the chat, no message nudges to the front desk: `f9790c3` (2026-11-29, 2 rounds). Cause of overnight empty check-ins: sessions flapping in/out of the act-on list plus 4 dead sessions; fixed with action keys. Live look at the front desk tab still to do (after the pane reloads).
 - 050 Fewer false alarms: `35b5ca2` (2026-11-29, 1 round). park_session/unpark_session are front desk / project manager tools; sessions #863-866 still to be parked by one of them once its roster server has the new tools.
 - 048 Stop waking managers with short background sleeps: guard (PreToolUse hook) + waiting bullet in all four briefings (2026-11-29, 1 round). Live check of one background sleep still to do.
@@ -32,7 +33,7 @@ Findings: `findings.md` in this folder.
 - 030 Use only the C:\dev copy: `ff8a5c4` (2026-11-24). Two desktop shortcuts now point at C:\dev; a one-line warning appears when anything runs from another copy. Running sessions keep their copy until next start. A throwaway test cluster roster sits in the Dropbox copy's scratch-ignored folder (not moved).
 
 ## Queued (in order, goal #141; task files in docs/multi-manager/tasks/)
-- (none; 051 in flight)
+- (none)
 
 ## Paused / parked
 - 031 Tool connections through a middle-man: DROPPED 2026-11-29 (user's go on #2392). Would save only about 1.4k tokens per call.
@@ -43,5 +44,5 @@ Findings: `findings.md` in this folder.
 
 ## Next
 1. Live-check the 048 guard in a real session once tabs reload the plugin.
-2. Review 051 when it returns; on merge, message #888 (mm-multi-manager-improvements), whose 052 waits on it; no more pane edits until 052 merges. Then wrap-goal.
+2. Wrap-goal (all five tasks merged). #888 told 051 merged (its 052 now goes first on the pane files).
 3. After merge: write the first standing-rules short form for Nuclear Option and show it to the user; park sessions #863-866.
