@@ -1,6 +1,6 @@
 # 054 — No "stuck" alarm while work waits on the user
 
-Goal #147. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/054-no-stuck-alarm-while-waiting.return.md` on that branch.
+Goal #147. Branch: `worktree-mm-multi-manager-improvements-dev-054-stuck-waiting`. Return report: `docs/multi-manager/improvements/tasks/054-no-stuck-alarm-while-waiting.return.md` on that branch.
 
 User's words, verbatim (2026-11-29 ~12:55): "close all the old goals, not worried about long titles, do need to fix the false stuck alarms but shall we wait until after restart?" (Front desk: no need to wait.)
 
@@ -52,3 +52,12 @@ Write criteria 1-5 as failing tests in the named files before changing code, the
 - Test summary lines.
 - The project manager's team_health row (JSON) from the criterion-5 test.
 - A text render of the pane line "waiting on you: #2438" from the pane test, pasted into the return report.
+
+## Gap check answers (2026-11-29, these settle anything vague above)
+1. **Pane type file:** `PaneSessionState` lives in `types/index.d.ts` (there is no `types.ts`). Add `'waiting'` to it there.
+2. **Only items for the user count.** `waitingItems` counts an open `signoff`/`question` only when its `addressed_to` is a front-desk session (role `front-desk`). A developer's question to its architect does not make anyone "waiting on you".
+3. **Turning to waiting clears the old alarm.** In `detectStuck`, a running session that is now waiting and has an episode whose item is still not `closed`: close that item (state `closed`, `updated_at`) and leave the episode row. Test it in `test/health.test.ts` (stall raised, then a child raises a sign-off, then `detectStuck` closes the alarm).
+4. **Old alarms:** items #2439-#2442 are already closed. Nothing to do.
+5. **Pane state and colour.** `sessionState` returns `'waiting'` when the health row has a non-empty `waiting_on_items`. A waiting session is NOT on the Working line (that stays busy/stuck only). The manager line text is "waiting on you: #2438", in the same calm colour as idle, never the stuck colour. `hooks/register.tsx` may change where it draws colours by state (around the `'stuck'` checks); it is now in the expected files.
+6. **Exact strings.** One id: `waiting on you: #2438`. Three: `waiting on you: #1, #2, #3`. Four or more: `waiting on you: #1, #2, #3, …` (comma, space, then the ellipsis character). Reason uses the same id list: `waiting on the user (#2438)`, `waiting on the user (#1, #2, #3, …)`.
+7. **Signature.** `HealthInput.waitingOnUser?: boolean` becomes `waitingItems?: number[]`; `assessHealth` treats a non-empty list as waiting and builds the reason from it. Update callers and existing tests.
