@@ -82,3 +82,10 @@ One dated entry per decision, newest last. Never rewrite an old entry. Add a new
 - Context: Goal #133 is research only (PM note: "no developers, no code changes"). The approval rules ask for sign-off on the build plan and testing approach.
 - Decision: Skip the plan sign-off; report findings and ranked suggestions in the done item. Any suggestion the user picks becomes a new goal with its own sign-off.
 - Who: the architect.
+
+## 2026-11-29 — Goal #141: build order agreed with the improvements workstream
+
+- Context: Goal #141 parts (a) front desk fresh restart and no message nudges to it, (b) check-ins quiet in the chat plus a "parked" session state, and (c) stuck check counting helper agents and waiting-on-user as activity, touch the same pane, digest and stuck code as architect #870's tasks 038 (pane lanes, raise_item reply for info items) and 039 ("doing now" line, activity.ts/health.ts).
+- Decision (agreed with #870 by message, 2026-11-29): my independent parts (background-command wake-ups, standing rules once, drop 031) go now. Pane/roster order: 038 -> 039 -> my (a), (b), (c) -> #870's 045 (scorecard), which queues behind my (b). (c) stays mine. (a) builds on 038's raise_item reply change. 044 edits restart_developer in src/roster/tools-health.ts and adds a tool in tools.ts: touch only my own lines there. #870 messages me when 038 and 039 merge.
+- Alternatives: 039 absorbs (c). Rejected by #870: 039 is already big.
+- Who: the architect, agreed with architect #870.

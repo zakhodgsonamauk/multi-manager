@@ -1,5 +1,7 @@
 # 031 — MCP servers through a middle-man
 
+**Dropped 2026-11-29 (goal #141, user's go on #2392).** Re-measured on 2026-11-28: the tool connections' details already load on demand, so this would save only about 1.4k tokens per call (about 2%). Not built.
+
 Goal #2. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/031-mcp-middle-man.return.md` on that branch.
 
 Runs after 029 is merged, and only if 029's measured saving shows this one is worth it. The architect decides from 029's before/after numbers.
