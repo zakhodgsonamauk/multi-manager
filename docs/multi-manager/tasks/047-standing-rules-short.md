@@ -1,6 +1,6 @@
 # 047 — Standing rules printed once, in short form
 
-Goal #141. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/047-standing-rules-short.return.md` on that branch.
+Goal #141. Branch: `worktree-mm-multi-manager-usage-efficiency-dev-047-rules-short`. Return report: `docs/multi-manager/tasks/047-standing-rules-short.return.md` on that branch.
 
 ## Goal
 Every architect, project manager and developer tab gets the project's standing user rules pasted into its start-up text in full

@@ -4,7 +4,7 @@ Live handover for workstream `usage-efficiency`. A fresh architect resumes from 
 Updated: 2026-11-29 08:45
 
 ## Current goal
-Roster goal #141: build token-saving suggestions 1, 3, 4, 5, 6 from findings.md ("Re-measure after go-live") plus goal #139 (check-ins quiet in the chat, "parked" state). State: awaiting sign-off (item #2413).
+Roster goal #141: build token-saving suggestions 1, 3, 4, 5, 6 from findings.md ("Re-measure after go-live") plus goal #139 (check-ins quiet in the chat, "parked" state). State: in progress. Plan signed off 2026-11-29, item #2413 ("go").
 User's words, verbatim (#2392): "go on all - except 2. I'm hesitant about tool removal, i think it would be more beneficial to gate tools behind a middleman tool service - is that possible?"
 User's words, verbatim (goal #139): "we need additional requirements of the multi-manager:tick NOT showing in the chat and causing so much to scroll through"
 Order agreed with improvements architect #870 (decisions.md 2026-11-29): 047 and 048 now; 049 and 050 after #870's 039 merges; 051 after 049; #870's 045 after 049.
@@ -18,7 +18,8 @@ Plan and testing approach signed off 2026-11-24 in item #2. The user's answer, v
 Findings: `findings.md` in this folder.
 
 ## In flight
-- (none)
+- 047 Standing rules short form: dev #880, tab mm-multi-manager-usage-efficiency-dev-047-rules-short, branch worktree-mm-multi-manager-usage-efficiency-dev-047-rules-short, round 1.
+- 048 No sleep wake-ups: dev #881, tab mm-multi-manager-usage-efficiency-dev-048-no-sleeps, branch worktree-mm-multi-manager-usage-efficiency-dev-048-no-sleeps, round 1.
 
 ## Merged
 - 026 Check-ins that cost nothing when nothing happened: `add9843` (2026-11-24, 3 rounds). The mod asks `manager_digest` in code and starts a turn only on news; no timer in the briefings.
@@ -28,8 +29,6 @@ Findings: `findings.md` in this folder.
 - 030 Use only the C:\dev copy: `ff8a5c4` (2026-11-24). Two desktop shortcuts now point at C:\dev; a one-line warning appears when anything runs from another copy. Running sessions keep their copy until next start. A throwaway test cluster roster sits in the Dropbox copy's scratch-ignored folder (not moved).
 
 ## Queued (in order, goal #141; task files in docs/multi-manager/tasks/)
-- 047 Standing rules printed once, in short form. Ready now.
-- 048 Stop waking managers with short background sleeps (briefing rule + guard). Ready now.
 - 049 Check-ins stay out of the chat; no message nudges to the front desk. After #870's 039.
 - 050 Fewer false alarms: "parked" state, helper agents and waiting-on-user count as activity. After #870's 039.
 - 051 Fresh start for a big, idle front desk. After 049.
@@ -42,6 +41,6 @@ Findings: `findings.md` in this folder.
 - Q3: the "Other active sessions" line stays as it is. The user's agreed default was to turn it off only if it could be switched off per tab, and claude-context-sync has no per-tab switch.
 
 ## Next
-1. Raise the plan sign-off for goal #141 (with the middle-man answer); build nothing before the answer.
-2. On the go: dispatch 047 and 048; wait for #870's message that 039 merged, then 049 and 050; 051 after 049.
+1. Review 047 and 048 returns.
+2. Wait for #870's message that 039 merged, then 049 and 050; 051 after 049.
 3. After merge: write the first standing-rules short form for Nuclear Option and show it to the user; park sessions #863-866.

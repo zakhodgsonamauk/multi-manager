@@ -1,6 +1,6 @@
 # 048 — Stop waking managers with short background sleeps
 
-Goal #141. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/tasks/048-no-sleep-wakeups.return.md` on that branch.
+Goal #141. Branch: `worktree-mm-multi-manager-usage-efficiency-dev-048-no-sleeps`. Return report: `docs/multi-manager/tasks/048-no-sleep-wakeups.return.md` on that branch.
 
 ## Goal
 When a background command finishes, Claude Code wakes the session for a new turn, and that turn re-reads the whole conversation
