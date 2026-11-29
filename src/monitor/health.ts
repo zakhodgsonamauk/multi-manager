@@ -59,6 +59,11 @@ export function effectiveNudges(record: NudgeRecord | null | undefined, lastActi
   return lastActivityMs > record.last_nudge_at + ACTIVITY_GRACE_MS ? 0 : record.count;
 }
 
+/** "#1, #2, #3, …": at most three ids, then an ellipsis. */
+export function waitingIdsText(ids: readonly number[]): string {
+  return `${ids.slice(0, 3).map((id) => `#${id}`).join(', ')}${ids.length > 3 ? ', …' : ''}`;
+}
+
 export interface HealthInput {
   role: HealthRole;
   /** false when the process is gone. */
@@ -69,8 +74,8 @@ export interface HealthInput {
   unfinished: boolean;
   stallMinutes: number;
   nudge: NudgeRecord | null | undefined;
-  /** A manager has a sign-off or question it raised still open and unanswered (under 24 h old): waiting on the user, not stuck. */
-  waitingOnUser?: boolean;
+  /** Open sign-offs/questions for the user raised by this manager or anyone below it (under 24 h old). Non-empty: waiting on the user, not stuck. */
+  waitingItems?: number[];
   /** The session's project (or everything) is paused: report, but recommend nothing. */
   paused?: boolean;
   now: number;
@@ -95,7 +100,9 @@ export function assessHealth(input: HealthInput): HealthAssessment {
     return { state, minutes_quiet, nudges, recommended_action: action, reason };
   };
   if (!input.alive) return result('dead', 'its process is gone', escalate);
-  if (input.waitingOnUser === true && input.role !== 'developer') return result('ok', 'waiting on the user (open sign-off or question)', 'none');
+  if (input.waitingItems !== undefined && input.waitingItems.length > 0 && input.role !== 'developer') {
+    return result('ok', `waiting on the user (${waitingIdsText(input.waitingItems)})`, 'none');
+  }
   const quiet = quietMs >= input.stallMinutes * 60_000;
   const ladder = (): HealthAction => (nudges < MAX_NUDGES ? 'nudge' : escalate);
   if (input.status === 'busy') {
@@ -111,8 +118,10 @@ export function assessHealth(input: HealthInput): HealthAssessment {
 }
 
 export interface SessionHealth extends HealthAssessment {
-  /** True when a manager's own open sign-off or question is unanswered (additive field). */
+  /** True when the manager or anyone below it has a sign-off or question open for the user (additive field). */
   waiting_on_user?: true;
+  /** The ids of those items, ascending (additive field; only when waiting). */
+  waiting_on_items?: number[];
   session_id: number;
   name: string;
   role: HealthRole;
@@ -138,14 +147,25 @@ function hasUnfinishedWork(db: DatabaseSync, session: Session): boolean {
 /** Waiting-on-the-user window: an older open question counts as a quiet manager again. */
 export const WAITING_MAX_MS = 24 * 60 * 60_000;
 
-/** A manager's own signoff/question, still open (unanswered) and under 24 hours old. Developers never wait this way. */
-function isWaitingOnUser(db: DatabaseSync, session: Session, now: number): boolean {
-  if (session.role === 'developer') return false;
+/**
+ * Ids of open sign-offs and questions for the user (addressed to a front-desk session), under 24 hours old, raised by the
+ * session or anyone below it in the tree (any state). Developers never wait this way. Ascending.
+ */
+export function waitingItems(db: DatabaseSync, session: Session, now: number): number[] {
+  if (session.role === 'developer') return [];
   const since = iso(new Date(now - WAITING_MAX_MS));
-  return (
-    one(db.prepare("SELECT 1 AS x FROM items WHERE raised_by = ? AND kind IN ('signoff', 'question') AND state = 'open' AND created_at > ? LIMIT 1").get(session.id, since)) !==
-    undefined
-  );
+  return many<{ id: number }>(
+    db
+      .prepare(
+        `WITH RECURSIVE team(id) AS (
+           SELECT ? UNION SELECT s.id FROM sessions s JOIN team t ON s.parent_id = t.id
+         )
+         SELECT i.id FROM items i JOIN sessions d ON d.id = i.addressed_to
+         WHERE i.raised_by IN (SELECT id FROM team) AND d.role = 'front-desk'
+           AND i.kind IN ('signoff', 'question') AND i.state = 'open' AND i.created_at > ? ORDER BY i.id`,
+      )
+      .all(session.id, since),
+  ).map((r) => r.id);
 }
 
 function nudgeRecord(db: DatabaseSync, sessionId: number): NudgeRecord | undefined {
@@ -172,7 +192,7 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
   const alive = session.state === 'running';
   const action = safeReadAction(db, session.id);
   const activity = readActivity(alive ? session.pid : null, rosterMs(session), readers, action?.atMs ?? null, alive);
-  const waiting = alive && isWaitingOnUser(db, session, now);
+  const waiting = alive ? waitingItems(db, session, now) : [];
   const assessment = assessHealth({
     role: session.role,
     alive,
@@ -182,7 +202,7 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
     stallMinutes: getStallMinutes(db, session.project_id),
     nudge: nudgeRecord(db, session.id),
     paused: isPaused(db, session.project_id),
-    ...(waiting ? { waitingOnUser: true } : {}),
+    waitingItems: waiting,
     now,
   });
   return {
@@ -190,7 +210,7 @@ export function sessionHealth(db: DatabaseSync, session: Session, readers: Activ
     name: session.name ?? `session #${session.id}`,
     role: session.role,
     ...assessment,
-    ...(waiting ? { waiting_on_user: true as const } : {}),
+    ...(waiting.length > 0 ? { waiting_on_user: true as const, waiting_on_items: waiting } : {}),
     status: alive ? activity.status : 'unknown',
     last_activity_ms: activity.last_activity_ms,
     doing_now: action === undefined ? null : { action: action.action, minutes_ago: Math.max(0, Math.floor((now - action.atMs) / 60_000)) },
@@ -270,21 +290,26 @@ export function detectStuck(db: DatabaseSync, readers: ActivityReaders, now: Dat
   const reports: StuckReport[] = [];
   for (const session of sessions) {
     const health = sessionHealth(db, session, readers, now.getTime());
+    const episode = one<{ reported_at: number; item_id: number | null }>(db.prepare('SELECT reported_at, item_id FROM health_episodes WHERE session_id = ?').get(session.id));
+    const openItem = episode?.item_id == null ? undefined : one<{ state: string }>(db.prepare('SELECT state FROM items WHERE id = ?').get(episode.item_id));
+    const isOpen = openItem !== undefined && openItem.state !== 'closed';
+    if (health.waiting_on_user === true) {
+      // Waiting on the user: the old stuck alarm no longer applies.
+      if (isOpen) db.prepare("UPDATE items SET state = 'closed', updated_at = ? WHERE id = ?").run(iso(now), episode!.item_id);
+      continue;
+    }
     if (health.state !== 'hung' && health.state !== 'stalled') continue;
     if (isPaused(db, session.project_id)) continue;
-    const episode = one<{ reported_at: number }>(db.prepare('SELECT reported_at FROM health_episodes WHERE session_id = ?').get(session.id));
     if (episode !== undefined && health.last_activity_ms <= episode.reported_at + ACTIVITY_GRACE_MS) continue;
     const seen = lastSeenText(health.last_action ?? undefined, now.getTime());
-    const item = raiseItem(
-      db,
-      {
-        kind: 'blocked',
-        body: `${health.name} looks stuck: ${health.reason}, quiet ${health.minutes_quiet} min${seen === null ? '' : `, ${seen}`}`,
-        raisedBy: session.id,
-        addressedTo: addressee(db, session, now),
-      },
-      now,
-    );
+    const body = `${health.name} looks stuck: ${health.reason}, quiet ${health.minutes_quiet} min${seen === null ? '' : `, ${seen}`}`;
+    if (isOpen) {
+      // One alarm per idle spell: refresh the open item (its seen flag stays) instead of raising another.
+      db.prepare('UPDATE items SET body = ?, updated_at = ? WHERE id = ?').run(body, iso(now), episode!.item_id);
+      db.prepare('UPDATE health_episodes SET reported_at = ? WHERE session_id = ?').run(now.getTime(), session.id);
+      continue;
+    }
+    const item = raiseItem(db, { kind: 'blocked', body, raisedBy: session.id, addressedTo: addressee(db, session, now) }, now);
     db.prepare(
       'INSERT INTO health_episodes (session_id, reported_at, item_id) VALUES (?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET reported_at = excluded.reported_at, item_id = excluded.item_id',
     ).run(session.id, now.getTime(), item.id);

@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ActivityReaders } from '../src/monitor/activity.ts';
 import { createGoal, updateGoal } from '../src/roster/goals.ts';
 import { markSeen, raiseItem } from '../src/roster/items.ts';
-import { addProject, requireWorkstream } from '../src/roster/projects.ts';
+import { addProject, addWorkstream, requireWorkstream } from '../src/roster/projects.ts';
 import { registerSession, startFrontDesk } from '../src/roster/sessions.ts';
 import { registerHealthTools } from '../src/roster/tools-health.ts';
 import type { ToolContext } from '../src/roster/tools.ts';
@@ -183,4 +183,23 @@ test('the keys name a new sign-off, question or blocker, a refresh and each nudg
   raiseItem(db, { kind: 'done', body: 'd', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
   const digest = (await call()).digest;
   assert.deepEqual(digest.action_keys, [`n${signoff.id}`, `n${question.id}`]);
+});
+
+test('054: a project manager whose architect waits on a sign-off is not in act_on and shows waiting_on_items in team_health', async (t) => {
+  const { db, desk, project, tools, call } = setup(t);
+  const pmWs = addWorkstream(db, 'alpha', { name: 'pm', branch: 'pm' });
+  const uiWs = addWorkstream(db, 'alpha', { name: 'ui', branch: 'ui' });
+  const pm = registerSession(db, { role: 'project-manager', parentId: desk.id, projectId: project.id, workstreamId: pmWs.id, name: 'mm-alpha-pm', pid: 200 }, new Date(NOW - 150 * MIN));
+  const child = registerSession(db, { role: 'architect', parentId: pm.id, projectId: project.id, workstreamId: uiWs.id, name: 'mm-alpha-ui', pid: 201 }, new Date(NOW - 150 * MIN));
+  const goal = createGoal(db, { workstreamId: pmWs.id, text: 'pointer goal' });
+  updateGoal(db, goal.id, { state: 'in-progress' });
+  const signoff = raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: child.id, addressedTo: desk.id }, new Date(NOW - 140 * MIN));
+  markSeen(db, [signoff.id]);
+  const { digest } = await call();
+  assert.deepEqual(digest.act_on.filter((a) => a.id === pm.id), []);
+  assert.equal(digest.action_keys.some((k) => k.startsWith(`a${pm.id}:`)), false);
+  const result = await tools.get('team_health')!({});
+  const view = JSON.parse(result.content.map((c) => c.text).join(''));
+  const pmRow = view.sessions.find((s: { session_id: number }) => s.session_id === pm.id);
+  assert.deepEqual([pmRow.state, pmRow.recommended_action, pmRow.waiting_on_user, pmRow.waiting_on_items], ['ok', 'none', true, [signoff.id]]);
 });

@@ -8,12 +8,12 @@ import { launchArchitect, launchDeveloper, type LaunchContext } from '../src/lau
 import type { LaunchDeps } from '../src/launch/runner.ts';
 import { decodeCommand } from '../src/launch/wrapper.ts';
 import { findTranscriptIn, readActivity, realActivityReaders, type ActivityReaders } from '../src/monitor/activity.ts';
-import { ACTIVITY_GRACE_MS, RESTART_LINE, assessHealth, detectStuck, type HealthInput } from '../src/monitor/health.ts';
+import { ACTIVITY_GRACE_MS, RESTART_LINE, assessHealth, detectStuck, sessionHealth, type HealthInput } from '../src/monitor/health.ts';
 import { detectDeaths, runTick, type MonitorDeps } from '../src/monitor/monitor.ts';
 import type { ProcessInfo } from '../src/monitor/processes.ts';
 import { writeAction } from '../src/roster/activity-log.ts';
 import { createGoal, updateGoal } from '../src/roster/goals.ts';
-import { answerItem, listItems, raiseItem } from '../src/roster/items.ts';
+import { answerItem, closeItem, getItem, listItems, raiseItem } from '../src/roster/items.ts';
 import { listQualityEvents } from '../src/roster/quality.ts';
 import { DEFAULT_STALL_MINUTES, getStallMinutes, setLimits } from '../src/roster/limits.ts';
 import { endPause, startPause } from '../src/roster/pause.ts';
@@ -268,17 +268,23 @@ test('watcher: one blocked item per stuck episode, a new one after fresh activit
   assert.deepEqual(detectStuck(db, readers, new Date(start + 40 * MIN)), []);
   assert.equal(listItems(db, { addressedTo: arch.id }).length, 1);
 
-  // Real activity, then quiet again: a new episode, a second item.
+  // Real activity, then quiet again: a new episode, but the first item is still open, so it is updated, not doubled.
   readers.set(dev.pid!, 'idle', start + 20 * MIN);
   assert.deepEqual(detectStuck(db, readers, new Date(start + 30 * MIN)), [], 'active again: not stuck');
-  const second = detectStuck(db, readers, new Date(start + 45 * MIN));
+  assert.deepEqual(detectStuck(db, readers, new Date(start + 45 * MIN)), []);
+  assert.equal(listItems(db, { addressedTo: arch.id }).length, 1);
+  assert.match(listItems(db, { addressedTo: arch.id })[0].body, /stalled|idle/);
+  // Once that item is closed, the next stall is a new item.
+  closeItem(db, items[0].id);
+  readers.set(dev.pid!, 'idle', start + 60 * MIN);
+  const second = detectStuck(db, readers, new Date(start + 90 * MIN));
   assert.deepEqual(second.map((s) => [s.session_id, s.state]), [[dev.id, 'stalled']]);
   assert.equal(listItems(db, { addressedTo: arch.id }).length, 2);
 
   // A developer that reported done is idle, not stuck.
   raiseItem(db, { kind: 'done', body: 'login done', raisedBy: dev.id });
-  readers.set(dev.pid!, 'idle', start + 100 * MIN);
-  assert.deepEqual(detectStuck(db, readers, new Date(start + 200 * MIN)), []);
+  readers.set(dev.pid!, 'idle', start + 150 * MIN);
+  assert.deepEqual(detectStuck(db, readers, new Date(start + 250 * MIN)), []);
 });
 
 test('watcher: architects stall on unfinished goals and are reported to the front desk; paused projects are skipped; runTick wires it in', async (t) => {
@@ -424,4 +430,125 @@ test('an override question must name the task and is used once', async (t) => {
   assert.equal(listQualityEvents(db, 'alpha', 'login').filter((e) => e.input_ref === `override:${good.id}`).length, 1);
   // The same item cannot let a second restart through.
   await assert.rejects(call('restart_developer', { session_id: third.session.id, override_item: good.id }), /seek_guidance/);
+});
+
+// ---- Task 054: waiting on the user counts the whole team below; one alarm per idle spell -------------------------------
+
+/** The 10:27-12:30 case: a project manager (idle) over an architect, goal in progress, architect's sign-off to the front desk. */
+function waitingCase(t: TestContext) {
+  const db = tempRoster(t);
+  const desk = startFrontDesk(db);
+  const project = addProject(db, { name: 'alpha', folder: 'C:\\work\\alpha' });
+  const ws = (name: string) => addWorkstream(db, 'alpha', { name, branch: name });
+  const pmWs = ws('pm');
+  const pm = registerSession(db, { role: 'project-manager', parentId: desk.id, projectId: project.id, workstreamId: pmWs.id, name: 'mm-alpha-pm', pid: 9001 });
+  const arch = registerSession(db, { role: 'architect', parentId: pm.id, projectId: project.id, workstreamId: ws('ui').id, name: 'mm-alpha-ui', pid: 9002 });
+  const dev = registerSession(db, { role: 'developer', parentId: arch.id, projectId: project.id, workstreamId: arch.workstream_id!, name: 'mm-alpha-ui-dev', pid: 9003 });
+  const goal = createGoal(db, { workstreamId: pmWs.id, text: 'pointer goal' });
+  updateGoal(db, goal.id, { state: 'in-progress' });
+  const readers = fakeReaders();
+  const base = Date.now();
+  readers.set(pm.pid!, 'idle', base);
+  readers.set(arch.pid!, 'idle', base);
+  readers.set(dev.pid!, 'idle', base);
+  // The developer has reported done and the architect has no goals, so only the project manager could be stuck.
+  raiseItem(db, { kind: 'done', body: 'done', raisedBy: dev.id, addressedTo: arch.id });
+  const blockedCount = () => listItems(db).filter((i) => i.kind === 'blocked').length;
+  const health = (at: number) => sessionHealth(db, requireSession(db, pm.id), readers, at);
+  return { db, desk, project, pm, arch, dev, readers, base, blockedCount, health };
+}
+
+test('054: a project manager is waiting when a child architect has a sign-off open for the user', (t) => {
+  const { db, desk, arch, base, health } = waitingCase(t);
+  const signoff = raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: arch.id, addressedTo: desk.id });
+  const h = health(base + 150 * MIN);
+  assert.deepEqual([h.state, h.recommended_action, h.waiting_on_user, h.waiting_on_items], ['ok', 'none', true, [signoff.id]]);
+  assert.equal(h.reason, `waiting on the user (#${signoff.id})`);
+});
+
+test('054: detectStuck raises nothing at 20, 40, 60 and 120 minutes quiet while the team waits', (t) => {
+  const { db, desk, arch, readers, base, blockedCount } = waitingCase(t);
+  raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: arch.id, addressedTo: desk.id });
+  for (const m of [20, 40, 60, 120]) {
+    assert.deepEqual(detectStuck(db, readers, new Date(base + m * MIN)), []);
+  }
+  assert.equal(blockedCount(), 0);
+});
+
+test('054: grandchildren and stopped children count; answered, closed, old and not-for-the-user items do not', (t) => {
+  const { db, desk, arch, dev, base, health, blockedCount } = waitingCase(t);
+  const at = base + 150 * MIN;
+  // Raised by a developer two levels down.
+  const deep = raiseItem(db, { kind: 'question', body: 'q', raisedBy: dev.id, addressedTo: desk.id });
+  assert.deepEqual(health(at).waiting_on_items, [deep.id]);
+  // Raised by a stopped child.
+  db.prepare("UPDATE sessions SET state = 'stopped' WHERE id = ?").run(dev.id);
+  assert.deepEqual(health(at).waiting_on_items, [deep.id]);
+  // An item to the architect (not the user) does not count.
+  raiseItem(db, { kind: 'question', body: 'to architect', raisedBy: dev.id, addressedTo: arch.id });
+  assert.deepEqual(health(at).waiting_on_items, [deep.id]);
+  // Ids are sorted and capped at three in the reason.
+  const more = [1, 2, 3].map(() => raiseItem(db, { kind: 'signoff', body: 's', raisedBy: arch.id, addressedTo: desk.id }).id);
+  assert.equal(health(at).reason, `waiting on the user (#${deep.id}, #${more[0]}, #${more[1]}, …)`);
+  // Answered, closed or older than 24 h: not waiting, and the stall alarm is back.
+  answerItem(db, deep.id, 'go');
+  for (const id of more) closeItem(db, id);
+  assert.equal(health(at).waiting_on_items, undefined);
+  assert.equal(health(at).state, 'stalled');
+  const old = raiseItem(db, { kind: 'signoff', body: 'old', raisedBy: arch.id, addressedTo: desk.id }, new Date(base - 25 * 60 * MIN));
+  assert.equal(health(at).state, 'stalled');
+  assert.ok(old.id > 0);
+  assert.equal(blockedCount(), 0);
+});
+
+test('054: one alarm per idle spell: a second stall updates the open item, a closed item gets a new one', (t) => {
+  const { db, pm, readers, base, blockedCount } = waitingCase(t);
+  const first = detectStuck(db, readers, new Date(base + 30 * MIN));
+  assert.deepEqual(first.map((r) => r.session_id), [pm.id]);
+  const itemId = first[0].item_id;
+  assert.equal(blockedCount(), 1);
+  db.prepare('UPDATE items SET seen = 1 WHERE id = ?').run(itemId);
+  const before = getItem(db, itemId)!;
+  // Active again beyond the grace, then quiet again.
+  readers.set(pm.pid!, 'idle', base + 40 * MIN);
+  assert.deepEqual(detectStuck(db, readers, new Date(base + 100 * MIN)), []);
+  assert.equal(blockedCount(), 1, 'still one item');
+  const after = getItem(db, itemId)!;
+  assert.match(after.body, /quiet 60 min/);
+  assert.notEqual(after.body, before.body);
+  assert.ok(after.updated_at > before.updated_at);
+  assert.equal(after.seen, 1, 'seen flag left alone');
+  // Closed: the next stall is a new item.
+  closeItem(db, itemId);
+  readers.set(pm.pid!, 'idle', base + 110 * MIN);
+  const next = detectStuck(db, readers, new Date(base + 160 * MIN));
+  assert.equal(next.length, 1);
+  assert.notEqual(next[0].item_id, itemId);
+  assert.equal(blockedCount(), 2);
+});
+
+test('054: a session that turns to waiting has its open alarm closed', (t) => {
+  const { db, desk, arch, readers, base } = waitingCase(t);
+  const [report] = detectStuck(db, readers, new Date(base + 30 * MIN));
+  assert.equal(getItem(db, report.item_id)!.state, 'open');
+  raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: arch.id, addressedTo: desk.id });
+  assert.deepEqual(detectStuck(db, readers, new Date(base + 60 * MIN)), []);
+  assert.equal(getItem(db, report.item_id)!.state, 'closed');
+});
+
+test('054: a parent_id cycle does not hang waitingItems', (t) => {
+  const { db, desk, pm, arch, base, health } = waitingCase(t);
+  db.prepare('UPDATE sessions SET parent_id = ? WHERE id = ?').run(arch.id, pm.id);
+  const signoff = raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: arch.id, addressedTo: desk.id });
+  assert.deepEqual(health(base + 150 * MIN).waiting_on_items, [signoff.id]);
+});
+
+test('054: turning to waiting closes only the episode item, not another open blocked item', (t) => {
+  const { db, desk, pm, arch, readers, base } = waitingCase(t);
+  const [report] = detectStuck(db, readers, new Date(base + 30 * MIN));
+  const other = raiseItem(db, { kind: 'blocked', body: 'unrelated', raisedBy: pm.id, addressedTo: desk.id });
+  raiseItem(db, { kind: 'signoff', body: 'plan?', raisedBy: arch.id, addressedTo: desk.id });
+  detectStuck(db, readers, new Date(base + 60 * MIN));
+  assert.equal(getItem(db, report.item_id)!.state, 'closed');
+  assert.equal(getItem(db, other.id)!.state, 'open');
 });

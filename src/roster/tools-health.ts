@@ -35,11 +35,12 @@ const REFRESH_MESSAGE =
 type HealthRow = Pick<SessionHealth, 'session_id' | 'name' | 'role' | 'state' | 'status' | 'minutes_quiet' | 'nudges' | 'recommended_action' | 'reason'> & {
   doing_now?: { action: string; minutes_ago: number };
   waiting_on_user?: true;
+  waiting_on_items?: number[];
 };
 
 function row(h: SessionHealth): HealthRow {
   const { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason } = h;
-  const waiting = h.waiting_on_user === true ? { waiting_on_user: true as const } : {};
+  const waiting = h.waiting_on_user === true ? { waiting_on_user: true as const, ...(h.waiting_on_items === undefined ? {} : { waiting_on_items: h.waiting_on_items }) } : {};
   // doing_now is additive: left out when nothing was recorded, so an older pane sees the old shape.
   return { session_id, name, role, state, status, minutes_quiet, nudges, recommended_action, reason, ...waiting, ...(h.doing_now === null ? {} : { doing_now: h.doing_now }) };
 }

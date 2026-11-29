@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { waitingText, architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -402,4 +402,46 @@ test('notes: the developer-detail case is the one new line and replaces the old 
   const both = buildView({ status, health: devsOnly, items: { nope: true }, resources: [] }, NOW).notes
   expect(both).toEqual(['Some roster details did not load: open items.', OLD_ROSTER_NOTE])
   expect(buildView({ status, health: LANE_HEALTH, items: [], resources: [] }, NOW).notes).toEqual([])
+})
+
+// ---- Task 054: waiting on you ------------------------------------------------------------------------------------------
+
+test('waiting: a manager whose health row has waiting_on_items shows "waiting on you: #N", never stuck; an older row renders as before', () => {
+  const status = { waiting_for_user: [], projects: [{ name: 'shop', spend_today_usd: 0, daily_budget_usd: null, project_manager: { session_id: 1, name: 'mm-shop-pm', state: 'running', model: 'opus', last_checkin_at: null }, workstreams: [{ name: 'ui', branch: 'ui', architect: { session_id: 2, name: 'mm-shop-ui', minutes_since_checkin: 1, managed_by: 1 } }], active_goals: [] }] }
+  const waiting = { paused: false, sessions: [sess(1, 'mm-shop-pm', 'project-manager', { status: 'idle', reason: 'waiting on the user (#2438)', waiting_on_user: true, waiting_on_items: [2438], architects: [sess(2, 'mm-shop-ui', 'architect', { status: 'idle', waiting_on_items: [1, 2, 3, 4] })] })] }
+  const view = buildView({ status, health: waiting, items: [] }, NOW)
+  const pm = view.projects[0]!.projectManager!
+  expect([pm.state, pm.waitingText]).toEqual(['waiting', 'waiting on you: #2438'])
+  const arch = view.projects[0]!.workstreams[0]!.architect!
+  expect([arch.state, arch.waitingText]).toEqual(['waiting', 'waiting on you: #1, #2, #3, …'])
+  expect(architectLine({ name: 'ui', branch: 'ui' }, arch, 200)).toContain('waiting on you: #1, #2, #3, …')
+  expect(architectLine({ name: 'ui', branch: 'ui' }, arch, 200)).not.toContain('stuck')
+  // A waiting session is not on the Working line.
+  expect(view.lanes.working).toEqual([])
+  expect(waitingText([1, 2, 3])).toBe('waiting on you: #1, #2, #3')
+  // An older roster row has no field: idle as before.
+  const old = { paused: false, sessions: [sess(1, 'mm-shop-pm', 'project-manager', { status: 'idle' })] }
+  const oldPm = buildView({ status, health: old, items: [] }, NOW).projects[0]!.projectManager!
+  expect([oldPm.state, oldPm.waitingText]).toEqual(['idle', undefined])
+})
+
+test('waiting: developers under a waiting architect keep their own state and stay on the Working line', () => {
+  const status = { waiting_for_user: [], projects: [{ name: 'shop', spend_today_usd: 0, daily_budget_usd: null, workstreams: [{ name: 'ui', branch: 'ui', architect: { session_id: 2, name: 'mm-shop-ui', minutes_since_checkin: 1 } }], active_goals: [] }] }
+  const health = {
+    paused: false,
+    sessions: [
+      sess(2, 'mm-shop-ui', 'architect', {
+        status: 'idle',
+        waiting_on_user: true,
+        waiting_on_items: [2438],
+        developer_sessions: [
+          sess(3, 'mm-shop-ui-dev-001-a', 'developer', { status: 'busy', review: null }),
+          sess(4, 'mm-shop-ui-dev-002-b', 'developer', { state: 'stalled', status: 'idle', review: null }),
+        ],
+      }),
+    ],
+  }
+  const view = buildView({ status, health, items: [] }, NOW)
+  expect(view.projects[0]!.workstreams[0]!.architect!.waitingText).toBe('waiting on you: #2438')
+  expect(view.lanes.working.map(w => [w.name, w.state])).toEqual([['mm-shop-ui-dev-001-a', 'busy'], ['mm-shop-ui-dev-002-b', 'stuck']])
 })

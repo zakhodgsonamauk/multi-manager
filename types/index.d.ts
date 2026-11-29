@@ -2,7 +2,7 @@
 // Named in .claude-plugin/plugin.json as "types"; `claude plugin validate` holds every `$.state` key to it.
 
 /** How an architect is doing, in the words the pane shows. */
-export type PaneSessionState = 'busy' | 'idle' | 'stuck' | 'dead' | 'no news';
+export type PaneSessionState = 'busy' | 'idle' | 'stuck' | 'dead' | 'no news' | 'waiting';
 
 export type PaneItemCategory = 'action' | 'info';
 
@@ -25,6 +25,8 @@ export type PaneArchitect = {
   sessionId: number;
   name: string;
   state: PaneSessionState;
+  /** "waiting on you: #2438" when state is waiting (the team has an item open for the user); absent otherwise. */
+  waitingText?: string;
   minutesQuiet: number | null;
   /** One plain line about its developers, or null when it has none. */
   developers: string | null;
@@ -39,6 +41,8 @@ export type PaneProjectManager = {
   sessionId: number;
   name: string;
   state: PaneSessionState;
+  /** "waiting on you: #2438" when state is waiting; absent otherwise. */
+  waitingText?: string;
   /** The model it runs on (haiku, sonnet, opus...), or null when unknown. */
   model: string | null;
 };

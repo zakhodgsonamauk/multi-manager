@@ -732,6 +732,27 @@ test('the pane shows the project manager and puts its architects one level deepe
   await ui.unmount()
 })
 
+test('a project manager waiting on the user shows "waiting on you: #2438", not stuck', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, {})
+  const fake = fakeRoster({ items: [] })
+  fake.install(on)
+  const tree = treeAnswers()
+  const pmHealth = tree.health.sessions[1] as Record<string, unknown>
+  pmHealth.status = 'idle'
+  pmHealth.waiting_on_user = true
+  pmHealth.waiting_on_items = [2438]
+  fake.roster.statusOverride = tree.status
+  fake.roster.healthOverride = tree.health
+  await startFrontDesk($, clock)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const pm = await ui.find({ type: 'Text', text: /project manager/ })
+  expect(pm?.text).toContain('mm-shop-pm (project manager) — waiting on you: #2438, model opus')
+  expect(pm?.text).not.toContain('stuck')
+  await ui.unmount()
+})
+
 test('a status from before project managers draws as before, with no note about the missing field', async ($, on) => {
   const clock = mock.clock(on)
   mock.env(on, {})

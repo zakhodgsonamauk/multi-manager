@@ -1099,7 +1099,7 @@ export const register: Register = on => {
             <Text color={project.projectManager.state === 'stuck' || project.projectManager.state === 'dead' ? 'red' : undefined} wrap="truncate-end">
               {'  '}
               {oneLine(
-                `${project.projectManager.name} (project manager) — ${project.projectManager.state}${project.projectManager.model === null ? '' : `, model ${project.projectManager.model}`}`,
+                `${project.projectManager.name} (project manager) — ${project.projectManager.waitingText ?? project.projectManager.state}${project.projectManager.model === null ? '' : `, model ${project.projectManager.model}`}`,
                 lineBudget(width),
               )}
             </Text>

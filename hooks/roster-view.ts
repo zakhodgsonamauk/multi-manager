@@ -55,6 +55,8 @@ export type RosterHealth = {
     role?: string
     /** From task 038: one entry per developer, with the open done item it waits on. */
     developer_sessions?: { session_id: number; name: string | null; state: string; status: string; minutes_quiet: number | null; doing_now?: { action: string; minutes_ago: number }; review: { item_id: number; minutes_waiting: number | null } | null }[]
+    /** From task 054: ids of open items the team waits on the user for (only when waiting). */
+    waiting_on_items?: number[]
     developers?: { total: number; ok: number; hung: string[]; stalled: string[]; dead: string[] }
     /** A project manager's architects, nested (the front desk's view). */
     architects?: RosterHealth['sessions']
@@ -113,9 +115,26 @@ function minutesSince(iso: string | undefined, now: number): number | null {
   return Number.isNaN(at) ? null : Math.max(0, Math.floor((now - at) / 60_000))
 }
 
+/** The item ids a session's health row says it waits on the user for; empty for an older roster. */
+function waitingIds(health: { waiting_on_items?: unknown } | undefined): number[] {
+  const ids = health?.waiting_on_items
+  return Array.isArray(ids) ? ids.filter((x): x is number => typeof x === 'number') : []
+}
+
+/** "waiting on you: #1, #2, #3, …": the first three ids, then an ellipsis. */
+export function waitingText(ids: readonly number[]): string {
+  return `waiting on you: ${ids.slice(0, 3).map(id => `#${id}`).join(', ')}${ids.length > 3 ? ', …' : ''}`
+}
+
+const waitingField = (health: { waiting_on_items?: unknown } | undefined): { waitingText?: string } => {
+  const ids = waitingIds(health)
+  return ids.length > 0 ? { waitingText: waitingText(ids) } : {}
+}
+
 function sessionState(health: RosterHealth['sessions'][number] | undefined): PaneSessionState {
   if (health === undefined) return 'no news'
   if (health.state === 'dead') return 'dead'
+  if (waitingIds(health).length > 0) return 'waiting'
   if (health.state === 'hung' || health.state === 'stalled') return 'stuck'
   return health.status === 'unknown' ? 'no news' : health.status
 }
@@ -223,6 +242,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
             sessionId: num(pm.session_id),
             name: typeof pm.name === 'string' ? pm.name : `session #${String(pm.session_id)}`,
             state: sessionState(health.get(num(pm.session_id))),
+            ...waitingField(health.get(num(pm.session_id))),
             model: typeof pm.model === 'string' ? pm.model : null,
           }
     return {
@@ -239,6 +259,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
           sessionId: num(a.session_id),
           name: typeof a.name === 'string' ? a.name : `session #${String(a.session_id)}`,
           state: sessionState(h),
+          ...waitingField(h),
           minutesQuiet: numOrNull(h?.minutes_quiet) ?? numOrNull(a.minutes_since_checkin),
           developers: devs === undefined ? null : developersLine(devs),
           troubledDevelopers: devs === undefined ? [] : [...devs.hung, ...devs.stalled, ...devs.dead],
@@ -288,7 +309,7 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
     for (const d of Array.isArray(s.developer_sessions) ? s.developer_sessions.filter(isRecord) : []) {
       if (d.state !== 'dead') {
         const label = typeof d.name === 'string' ? d.name : `session #${String(d.session_id)}`
-        working.push({ name: label, role: 'developer', state: sessionState({ ...s, ...d } as RosterHealth['sessions'][number]), doingNow: doingNowText(d.doing_now) })
+        working.push({ name: label, role: 'developer', state: sessionState({ ...s, ...d, waiting_on_items: undefined } as RosterHealth['sessions'][number]), doingNow: doingNowText(d.doing_now) })
         if (isRecord(d.review)) inReview.push({ task: label, architect: architectName, itemId: num(d.review.item_id), minutesWaiting: numOrNull(d.review.minutes_waiting) })
       }
     }
@@ -395,7 +416,7 @@ export function architectLine(w: { name: string; branch: string }, a: PaneArchit
   const place = w.branch === 'main' || w.branch === w.name ? w.name : `${w.name} (branch ${w.branch})`
   const quiet = a.minutesQuiet === null ? '' : `, quiet ${a.minutesQuiet} min`
   const processes = a.processes === null ? '' : `, ${a.processes}`
-  return oneLine(`${place}: ${a.name} — ${a.state}${quiet}${processes}`, max)
+  return oneLine(`${place}: ${a.name} — ${a.waitingText ?? a.state}${quiet}${processes}`, max)
 }
 
 /** A goal on one line, cut to fit: "Goal #3 (main): Build check… · $1.25 of $5.00". */
