@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29 08:08
 
-Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Waiting for the user's go on goal #139 (info #2405). Running: architect #870 improvements goal #136, holding for sign-off #2385. Open questions: #2387, #2392.
+Project manager: roster session #867 (restarted 2026-11-29 08:07), workstream `pm`. Running: architect #870 improvements, building goal #136 (038-042), goal #140 (from #2387) to plan. Waiting on the user: #2392 (token-saving picks), #2405 (go on goal #139).
 
 ## Architects
 - #870 improvements, goal #136: BUILD research suggestions #1 lanes+digest, #2 live doing-now line, #3 acceptance criteria, #4 developer setup, #6 cleanup. Plan sign-off first. Changes land live on running sessions.
