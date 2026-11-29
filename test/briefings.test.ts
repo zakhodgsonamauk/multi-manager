@@ -175,7 +175,9 @@ test('every snake_case tool name in a briefing or command is a real roster tool'
     ...readdirSync(join(root, 'briefings')).map((f) => join(root, 'briefings', f)),
     ...readdirSync(join(root, 'commands')).map((f) => join(root, 'commands', f)),
   ];
-  const notTools = new Set(['claude_session_id', 'to_model', 'watcher_nudge', 'session_id', 'item_ids', 'at_least', 'recommended_action', 'refresh_due', 'sent_back', 'override_item']);
+  const notTools = new Set(['claude_session_id', 'to_model', 'watcher_nudge', 'session_id', 'item_ids', 'at_least', 'recommended_action', 'refresh_due', 'sent_back', 'override_item',
+    // second-opinion tools and their fields (a separate tool connection, not the roster):
+    'start_featherweight_review', 'start_panel_review', 'check_investigation', 'check_panel', 'cancel_investigation', 'working_directory']);
   for (const file of files) {
     for (const m of readFileSync(file, 'utf8').matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) {
       if (notTools.has(m[1])) continue;

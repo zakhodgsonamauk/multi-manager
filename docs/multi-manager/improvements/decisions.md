@@ -86,3 +86,14 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: `tokens_in` = fresh input + cache writes + cache reads (everything the model read); `tokens_out` = output. Prices are the table in `usage-efficiency/measure/extract.js` (the roster has none), with a dated comment in `quality.ts`.
 - Decision: a task is keyed by project name + 3-digit number. `restart_developer` takes the number from the developer's stored label (`NNN-...`) or the `tasks/NNN-` path in its stored task text; if neither, the label itself. Architects should launch developers with a label starting `NNN-`.
 - Decision: the second failure and every later one set `seek_guidance`. A `merged` line never does. `override_item` must be a `question` the caller raised that is answered or closed with an answer.
+
+## 2026-11-29 — Task 046: fast outside review timings and time limit
+
+- Context: measured `start_featherweight_review` (glm-5.3-flash) on three merged diffs of this repo, run from the project folder at the same moment, wall-clock start to result. (First attempt failed in 3 minutes with `ECONNREFUSED`: the local Ollama server was not running. Started it hidden, reran, stopped it after.)
+  - Small, `0422b00` (Task 022, 2 files, 28 lines): 120 s, job `20261129-083328-223e`.
+  - Medium, `c5882e8` (Task 012, 4 files, 131 lines): 111 s, job `20261129-083329-3ced`.
+  - Large, `24123ba` (Task 010, 17 files, 867 lines): 117 s, job `20261129-083329-37d9`.
+  - Panel `fast` on the medium one, `panel-20261129-083330-447e`: 169 s for all three (glm 100 s `…-ef34`, deepseek 169 s `…-3881`, gpt-oss 50 s `…-9168`).
+  - Note: three single reviews ran together with the panel, so times may be a little slower than alone; the tool's "about 25 s" claim did not hold on real diffs.
+- Decision: hard limit 3 minutes from start (slowest single 2.0 min, panel 2.8 min). Past it the architect cancels and carries on without the outside review. Slowest single review is under 5 minutes, so the outside review applies to every task (complexity 1-3 single review, 4-5 or shared files a `fast` panel).
+- Who: the developer (task 046).

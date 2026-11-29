@@ -107,6 +107,20 @@ test('review-return and tick call record_outcome and obey the two-failures rule'
   assert.match(read('commands', 'tick.md'), /already failed twice/);
 });
 
+test('review-return starts a fast outside review with a time limit; plan-goal asks for larger pieces', () => {
+  const read = (...p: string[]) => readFileSync(join(root, ...p), 'utf8').replace(/\r\n/g, '\n');
+  const rr = read('commands', 'review-return.md');
+  assert.ok(rr.includes('start_featherweight_review'), 'names the fast review');
+  assert.ok(rr.includes('start_panel_review') && rr.includes('`fast`'), 'names the fast panel for complexity 4-5 or shared files');
+  assert.match(rr, /\b\d+ minutes?\b/, 'states a time limit in minutes');
+  assert.match(rr, /cancel_investigation/, 'names the cancel call');
+  assert.match(rr, /without (it|the outside review)/i, 'says to carry on without it');
+  assert.match(rr, /progress\.md/, 'notes a skipped outside review in progress.md');
+  const pg = read('commands', 'plan-goal.md');
+  assert.match(pg, /larger pieces/i, 'asks for larger pieces');
+  assert.ok(pg.includes('I prefer larger iterations rather than reviewing tiny changes'), 'quotes the user');
+});
+
 test('commands/tick.md is the role-aware check-in tick', () => {
   const path = join(root, 'commands', 'tick.md');
   assert.ok(existsSync(path), 'missing commands/tick.md');
