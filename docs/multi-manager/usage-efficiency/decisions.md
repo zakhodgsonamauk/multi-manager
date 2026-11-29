@@ -92,3 +92,10 @@ One dated entry per decision, newest last. Never rewrite an old entry. Add a new
 
 ## 2026-11-29 — Task 047: how a summary goes stale
 Two additive columns: `standing_rules_summary` and `standing_rules_summary_for` (a SHA-256 fingerprint of the rules text the summary was written against). A summary is shown only while the fingerprint matches the current rules. Chosen over a stale flag because it also holds when an older server writes new rules without knowing the columns. Developers get a pointer line only (no rule count, as the task's exact line says).
+
+## 2026-11-29 — Task 051: front desk fresh start in the same tab only, no relaunch fallback
+
+- Context: the gap check found the pane mod can run slash commands (`$.command.run`), so clearing the conversation in the same tab looks possible; the front desk's roster row has no pid, and the signals (last typed prompt, turn running) live in the mod, not the roster monitor.
+- Decision: all decisions in the pane mod; the note goes into the roster (works for cluster front desks too); clear + re-run `/multi-manager:front-desk`. The kill-and-relaunch fallback in the signed-off plan is dropped: if clearing is refused, the developer raises blocked and nothing restarts the user's front desk process.
+- Alternatives: monitor-side kill and relaunch like the managers. Rejected: the front desk is the user's own tab; a wrong kill leaves them without one.
+- Who: the architect (narrows the signed-off plan, no new scope).
