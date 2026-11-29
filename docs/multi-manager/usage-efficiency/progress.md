@@ -63,3 +63,4 @@ Folder: `docs/multi-manager/usage-efficiency/` (status, decisions, progress). Ta
 - 2026-11-29 08:52 Tasks 047-051 written (numbers from allocate_number). 031 marked dropped. status.md updated.
 - 2026-11-29 08:55 Plan sign-off raised as item #2413 to the front desk (PM watching), front desk nudged. Goal set to awaiting-signoff. Waiting.
 - 2026-11-29 09:00 #870: 038 merged (info items: nudge null, nudge_skipped 'collected_in_digest'; team_health developer_sessions; raised_by_role). 039 dispatched. 049 task file notes the 038 reply shape.
+- 2026-11-29 08:27 Sign-off #2413 answered, verbatim: "go". Item closed, goal set to in-progress. Gap checks (Haiku) started on 047 and 048 before dispatch.

@@ -23,11 +23,16 @@ How:
   Prefer the command hook: `hooks/register.tsx` is being edited by task 038/039 now. The script must exit fast: no SQLite, no imports
   beyond reading stdin; it does nothing unless `MM_SESSION_ID` is set and `tool_input.run_in_background` is true.
 - Refuse when the command's first statement is a sleep: `sleep <n>`, `Start-Sleep ...`, `timeout /t ...`, `ping -n ... 127.0.0.1`
-  (followed by `;`, `&&`, a newline or nothing). Allow everything else, including `until ...; do sleep 5; done` and `while ...`.
+  (followed by `;`, `&&`, a newline or nothing), also inside a leading `(`, after `nohup`, or after leading `VAR=value` assignments.
+  Allow everything else, including `until ...; do sleep 5; done`, `while ...` and `bash -c '...'` (this is a nudge for the common
+  pattern, not a security fence: do not chase every wrapper).
+- `MM_SESSION_ID` reaches hook processes: the existing SessionStart and Stop hooks already read it (`src/hooks/common.ts`,
+  `sessionIdFromEnv`); use the same helper.
 - Refusal text (or close to it): "Multi-Manager: not run. Short background sleeps wake you each time and re-read your whole
   conversation. Wait with one command that ends when the thing you wait for happens (an until-loop), or the Monitor tool."
-- Briefing lines: `briefings/architect.md`, `briefings/developer.md`, `briefings/project-manager.md`, `briefings/front-desk.md`
-  (one short bullet each, same words).
+- Briefing lines: `briefings/architect.md`, `briefings/developer.md`, `briefings/project-manager.md`, `briefings/front-desk.md`,
+  this exact bullet in each (in the "Always" or equivalent list):
+  `- Waiting: every background command that finishes wakes you and re-reads your whole conversation. Wait with one command that ends when the thing happens (an until-loop, or a run that ends on exit or an error line) or the Monitor tool; never a series of short background sleeps. Don't background a command that takes seconds. During a long run send no progress messages; one summary after.`
 
 ## Acceptance criteria
 1. Given a roster session, when it runs Bash with `run_in_background: true` and command `sleep 290; echo tick`, then the call is refused with the refusal text.
@@ -36,10 +41,11 @@ How:
 4. Given `sleep 5` in the foreground (no `run_in_background`), then the guard does nothing (Claude Code's own rules apply).
 5. Given a session without `MM_SESSION_ID`, then the guard never refuses anything.
 6. Given malformed or empty hook input, then the guard allows the call and exits 0 (it can never block work by failing).
-7. Given the four briefings, then each carries the waiting rule in the same words.
+7. Given the four briefings, then each carries the exact waiting bullet above.
+8. Given `(sleep 290; echo tick)`, `nohup sleep 300` and `X=1 sleep 60; echo x` in the background, then all three are refused; given `bash -c 'sleep 60'`, then it runs.
 
 ## Tests first
-- `test/sleep-guard.test.ts` (new): the decision function for criteria 1-6, including a newline-separated command and leading whitespace.
+- `test/sleep-guard.test.ts` (new): the decision function for criteria 1-6 and 8, including a newline-separated command and leading whitespace.
 - `test/hooks-config.test.ts`: the new PreToolUse entry (matcher, script path, timeout).
 - `test/briefings.test.ts`: the waiting line present in each briefing (7).
 
@@ -54,7 +60,7 @@ How:
 
 ## Live caution
 Every session runs this plugin folder; a hook that errors or hangs would hit every shell call in every tab. Keep the timeout short
-(5 s), allow on any doubt, and keep the script cheap. Task 039 may add its own hook to `hooks/hooks.json`: `claim` it before
+(5 s; a hook that times out lets the call run), allow on any doubt, and keep the script cheap. Task 039 (improvements workstream, `docs/multi-manager/improvements/tasks/039-doing-now-line.md`, in build now) may add its own hook to `hooks/hooks.json`: `claim` it before
 editing, keep your entry separate, `release` when done.
 
 ## Test scope
