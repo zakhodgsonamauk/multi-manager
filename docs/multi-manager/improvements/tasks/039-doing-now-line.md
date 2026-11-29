@@ -21,7 +21,7 @@ How:
   Bash/PowerShell running a test command → "running tests", other shell → "running a command", Agent → "waiting on a helper agent",
   SendMessage → "messaging <name>", roster tools → "updating the roster". `Stop` → "idle". Max 80 characters. Never include
   command arguments, file contents, secrets or prompts.
-- The Working lane from task 038 shows `<session> — <action> (<age>)`.
+- The Working lane from task 038 shows `<session> — <action> (<age>)`. Task 038 (merged) left a `doingNow: null` slot on each Working line (`hooks/roster-view.ts`, `workLine`) and feeds developers through `team_health`'s new `developer_sessions`; add the action and its time to those rows (additive).
 - Stuck: `readActivity` (`src/monitor/activity.ts:92`) adds `session_activity.at` to its activity times. The `blocked` item the
   monitor raises for a stuck session (`detectStuck`, `src/monitor/health.ts`) adds "last seen: <action>, <N> min ago".
 

@@ -10,9 +10,9 @@ Plan and testing approach signed off: 2026-11-29, item #2385 ("yep go").
 Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures pause, scorecard, fast outside reviewer). State: awaiting-signoff.
 
 ## In flight
-- 038 Needs-you lanes: dev session #873, tab `mm-multi-manager-improvements-dev-038-needs-you-lanes`, branch `worktree-mm-multi-manager-improvements-dev-038-needs-you-lanes`, round 1.
 
 ## Merged
+- 038 Needs-you lanes + Updates digest line: `3a5ba59` + type fix `886b2fe` (2026-11-29). The live pane shows In review only after the front desk's roster connection restarts.
 - 041 Developer setup step: `7070936` (2026-11-29), after send-back round 1.
 - 042 Cleanup of merged temporary copies: `f3f6e04` (2026-11-29).
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
