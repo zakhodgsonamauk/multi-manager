@@ -11,9 +11,9 @@ Second goal: roster goal #140 (messaging-name fix, outcome lines + two-failures 
 
 ## In flight
 - 038 Needs-you lanes: dev session #873, tab `mm-multi-manager-improvements-dev-038-needs-you-lanes`, branch `worktree-mm-multi-manager-improvements-dev-038-needs-you-lanes`, round 1.
-- 041 Dev setup step: dev session #874, tab `mm-multi-manager-improvements-dev-041-dev-setup`, branch `worktree-mm-multi-manager-improvements-dev-041-dev-setup`, round 2 (send-back round 1: pwsh fallback, port reservation, no port 0, deterministic install test).
 
 ## Merged
+- 041 Developer setup step: `7070936` (2026-11-29), after send-back round 1.
 - 042 Cleanup of merged temporary copies: `f3f6e04` (2026-11-29).
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
