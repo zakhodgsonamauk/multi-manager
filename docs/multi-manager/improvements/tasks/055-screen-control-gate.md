@@ -1,6 +1,6 @@
 # 055 — Screen control for any session, only with the user's yes
 
-Goal #149. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/055-screen-control-gate.return.md` on that branch.
+Goal #149. Branch: `worktree-mm-multi-manager-improvements-dev-055-screen-gate`. Return report: `docs/multi-manager/improvements/tasks/055-screen-control-gate.return.md` on that branch.
 
 User's words, verbatim (2026-12-18, to the front desk): "can we expand the windows mcp usability to ANY session provided it has the users permission"
 

@@ -141,3 +141,4 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: the same hook refuses Bash/PowerShell commands that start Nuclear Option without a grant ("don't start the game please, come to me for testing"); this path fails open so a fault never blocks all shell use.
 - Decision: games-chat and gta-v-mods keep their own copies and stay pre-approved, as today.
 - Limit stated to the user: the gate stops ordinary use without a yes; it cannot stop a session that deliberately forges a database row or edits its own config.
+- 2026-12-18 (gap check): starting Nuclear Option needs a grant asked with `game: true` ("This includes starting or playing a game." in the question); a plain screen-control yes does not cover it. Plain tabs: "allow screen control and game". Why: the user's wish "don't start the game please, come to me for testing".

@@ -15,10 +15,10 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 
 Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: done 2026-11-29 (054 merged; no-alarm logic checked on a copy of the live roster 13:31; panel line not seen live, user in a game). Plan signed off 2026-11-29, item #2447 ("looks good, go").
 
-Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: awaiting plan sign-off (2026-12-18).
+Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress. Plan signed off 2026-12-18, item #2508 ("approve").
 
 ## In flight
-- none
+- 055 Screen control gate: developer #905 (tab mm-multi-manager-improvements-dev-055-screen-gate, Sonnet, 4/5), branch `worktree-mm-multi-manager-improvements-dev-055-screen-gate`. Dispatched 2026-12-18 10:19.
 
 ## Merged
 - 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Checked 13:31 on a copy of the live roster with the real health code: waiting means no alarm, the control raises one, repeats raise no second alarm, a new question closes the open alarm. The "waiting on you: #N" panel line was not seen live (user in a game).
@@ -35,7 +35,7 @@ Sixth goal: roster goal #149 (screen control for any session, only with the user
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 055 Screen control gate (`improvements/tasks/055-screen-control-gate.md`): waits on plan sign-off for goal #149.
+- none
 
 ## Paused / parked
 - none
