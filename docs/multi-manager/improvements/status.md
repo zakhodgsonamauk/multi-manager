@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-11-29 13:31
+Updated: 2026-12-18
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -14,6 +14,8 @@ Third goal: roster goal #143 (pane Collapse/Show, a way back from Hide, less clu
 Fourth goal: roster goal #145 (every question for the user shows in the side panel; the front desk can raise one). State: done 2026-11-29 (053 merged; live panel check passed 13:18). Plan signed off 2026-11-29, item #2438 ("yes, absolutely needed").
 
 Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: done 2026-11-29 (054 merged; no-alarm logic checked on a copy of the live roster 13:31; panel line not seen live, user in a game). Plan signed off 2026-11-29, item #2447 ("looks good, go").
+
+Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: awaiting plan sign-off (2026-12-18).
 
 ## In flight
 - none
@@ -33,7 +35,7 @@ Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- none
+- 055 Screen control gate (`improvements/tasks/055-screen-control-gate.md`): waits on plan sign-off for goal #149.
 
 ## Paused / parked
 - none

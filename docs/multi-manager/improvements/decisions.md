@@ -131,3 +131,13 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: while any item below a manager waits on the user, the manager is ok even with other unfinished goals. Its children keep their own checks, and a manager waiting on the user is normally idle.
 - Decision: one open stuck item per session. A repeat episode updates that item in place with no new alert; a new item only after the old one is closed. Nudge ladder unchanged.
 - Decision: the panel shows "waiting on you: #N" on the manager's line, at most 3 ids.
+
+## 2026-12-18 Task 055 (goal #149): screen control for any session, only with the user's yes
+- Context: `windows-mcp` is set up only for two folders (games-chat, gta-v-mods). Every Multi-Manager session runs with --dangerously-skip-permissions, so Claude Code's own ask prompts never fire.
+- Decision: the gate is a PreToolUse hook that denies `mcp__windows-mcp__*` calls without an active grant (deny is proven to hold in that mode by the sleep guard). Fails closed. Registered in the user-level settings.json so it also covers plain tabs; not in the plugin's hooks.json (would run twice).
+- Decision: one shared copy of windows-mcp on 127.0.0.1 with an auth key, started at Windows sign-in, reached through one user-level `mcpServers` http entry. Measured 2026-12-18: one copy ~100 MB (`uv.exe` 96 MB); one copy per session rejected as too heavy.
+- Decision: a yes covers one session for 2 hours or until it stops, revocable from the panel. Rejected: per task (the roster cannot tell when a task's screen work ends) and open-ended per session (a long-lived front desk would hold it for days).
+- Decision: two ways to ask: `request_screen_access` (a question item for Multi-Manager sessions) and the user typing exactly "allow screen control" in any tab (a UserPromptSubmit hook; the model cannot type into its own prompt).
+- Decision: the same hook refuses Bash/PowerShell commands that start Nuclear Option without a grant ("don't start the game please, come to me for testing"); this path fails open so a fault never blocks all shell use.
+- Decision: games-chat and gta-v-mods keep their own copies and stay pre-approved, as today.
+- Limit stated to the user: the gate stops ordinary use without a yes; it cannot stop a session that deliberately forges a database row or edits its own config.
