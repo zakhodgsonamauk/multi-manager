@@ -15,12 +15,13 @@ Fourth goal: roster goal #145 (every question for the user shows in the side pan
 
 Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user). State: done 2026-11-29 (054 merged; no-alarm logic checked on a copy of the live roster 13:31; panel line not seen live, user in a game). Plan signed off 2026-11-29, item #2447 ("looks good, go").
 
-Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress. Plan signed off 2026-12-18, item #2508 ("approve").
+Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress (built, installed; live panel check owed). Plan signed off 2026-12-18, item #2508 ("approve").
 
 ## In flight
-- 055 Screen control gate: developer #905 (tab mm-multi-manager-improvements-dev-055-screen-gate, Sonnet, 4/5), branch `worktree-mm-multi-manager-improvements-dev-055-screen-gate`. Dispatched 2026-12-18 10:19.
+- none
 
 ## Merged
+- 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).
 - 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Checked 13:31 on a copy of the live roster with the real health code: waiting means no alarm, the control raises one, repeats raise no second alarm, a new question closes the open alarm. The "waiting on you: #N" panel line was not seen live (user in a game).
 - 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check passed 2026-11-29 13:18: a front-desk test question (#2452) showed in Needs you, was answered from the panel, left the panel and closed in the roster.
 - 052 Pane Collapse/Show, Hidden (N) with Show, idle workstreams/goals folded, no duplicate manager lines, no wraps: `027fa2d` + follow-up `139dc32` (outside-review fixes) (2026-11-29, first try). Live check done 2026-11-29 09:55 in the real front desk pane: fold/open a project, open/close Idle, Hide then Show one workstream.
