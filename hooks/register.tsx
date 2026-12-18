@@ -54,6 +54,7 @@ import {
   readFreshState,
   recentLine,
   rosterJson,
+  screenControlLine,
   timerNotice,
   timerRefusal,
   type FreshState,
@@ -361,6 +362,13 @@ const stopArchitect = ($: Engine, project: string, workstream: string, name: str
   act($, async () => {
     await roster($, 'stop_architect', { project, workstream })
     $.ui.toast(`Stopped ${name}.`)
+  })
+
+/** Ends one screen-control grant at once; the pane runs as the front desk, which may revoke any grant. */
+const revokeScreen = ($: Engine, grantId: number) =>
+  act($, async () => {
+    await roster($, 'revoke_screen_access', { grant_id: grantId })
+    $.ui.toast('Screen control revoked.')
   })
 
 /** Closes a waiting item without answering it: nothing else is recorded and nobody is nudged. */
@@ -1174,6 +1182,12 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {notice}
         {viewNotes}
+        {view.screenControl.map(g => (
+          <Box key={`screen-${g.grantId}`} flexDirection="row">
+            <Text>{screenControlLine(g)} </Text>
+            <Button key={`screen-revoke-${g.grantId}`} label="Revoke" onPress={() => void revokeScreen($, g.grantId)} />
+          </Box>
+        ))}
         {view.lanes.needsYou.length > 0 && <Text bold>Needs you ({view.lanes.needsYou.length})</Text>}
         {waiting}
         {ready.length > 0 && <Text bold>Ready to merge ({ready.length})</Text>}

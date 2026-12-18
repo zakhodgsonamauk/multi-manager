@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { iso, many, one, tx } from './db.ts';
+import { resolveGrantForItem } from './screen-grants.ts';
 import { frontDesk, getSession, requireSession } from './sessions.ts';
 
 export const ITEM_KINDS = ['signoff', 'question', 'blocked', 'done', 'info'] as const;
@@ -171,12 +172,14 @@ export function requireItem(db: DatabaseSync, id: number): Item {
 }
 
 /** Stores the user's answer exactly as given (no trimming) and hands the item back to its raiser, unseen. */
-export function answerItem(db: DatabaseSync, id: number, answer: string, now: Date = new Date()): Item {
+export function answerItem(db: DatabaseSync, id: number, answer: string, now: Date = new Date(), answeredBy: { role: string } | null = null): Item {
   const item = requireItem(db, id);
   if (item.state !== 'open') throw new Error(`Item #${id} is ${item.state}, not open`);
   db.prepare(
     `UPDATE items SET state = 'answered', answer = ?, answered_at = ?, updated_at = ?, addressed_to = ?, seen = 0 WHERE id = ?`,
   ).run(answer, iso(now), iso(now), item.raised_by ?? item.addressed_to, id);
+  // Only the front desk carries the user's words: any other answerer leaves a screen-control request pending.
+  if (answeredBy?.role === 'front-desk') resolveGrantForItem(db, id, answer, now);
   return requireItem(db, id);
 }
 

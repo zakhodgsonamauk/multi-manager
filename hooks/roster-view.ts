@@ -1,7 +1,7 @@
 // Pure helpers for the front desk pane: turn the roster tools' JSON into what the pane draws,
 // the one-line summary, and which toasts are due. No `$` here, so the logic reads plainly.
 
-import type { PaneModelCell, PaneModels, PaneAnswered, PaneArchitect, PaneHidden, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
+import type { PaneModelCell, PaneModels, PaneAnswered, PaneArchitect, PaneHidden, PaneItem, PaneItemCategory, PaneLanes, PaneNote, PaneReviewLine, PaneScreenGrant, PaneWorkLine, PaneProject, PaneProjectManager, PaneSessionState, PaneView } from '../types'
 
 // The roster tools' answers, as far as the pane reads them (src/roster/status.ts, tools-health.ts,
 // monitor/enforce.ts). Everything is optional-safe: a field the roster stops sending draws as unknown.
@@ -36,6 +36,8 @@ export type RosterStatus = {
   }[]
   /** The roster from task 052 on: archived projects and workstreams with nothing running. Absent from an older roster. */
   hidden?: { projects?: { name: string }[]; workstreams?: { project: string; name: string }[] }
+  /** The roster from task 055 on: active screen-control grants. Absent from an older roster. */
+  screen_control?: { grant_id: number; name: string; expires_at: string }[]
   /** The roster from task 020 on; waiting_for_user is then the same as needs_action. */
   needs_action?: (RosterItem & { raised_by: string | null; raised_by_running?: boolean })[]
   for_information?: (RosterItem & { raised_by: string | null; raised_by_running?: boolean })[]
@@ -358,7 +360,23 @@ export function buildView(input: RosterAnswers, now: number): PaneView {
   const notes = [...(input.failures ?? [])]
   if (missing.length > 0) notes.push(`Some roster details did not load: ${missing.join(', ')}.`)
   if (isDeveloperDetailMissing) notes.push(OLD_ROSTER_NOTE)
-  return { projects, waiting, action, info, lanes, models: readModels(input.scorecard), hidden: readHidden(status.hidden), isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+  return { projects, waiting, action, info, lanes, models: readModels(input.scorecard), hidden: readHidden(status.hidden), screenControl: readScreenControl(status.screen_control), isPaused: isRecord(input.health) && input.health.paused === true, overLimits, notes, fetchedAt: now }
+}
+
+/** The roster's active screen-control grants; anything odd (or an older roster that sends none) reads as none. */
+export function readScreenControl(value: unknown): PaneScreenGrant[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(isRecord).flatMap(g => {
+    const expiresAt = Date.parse(str(g.expires_at))
+    return typeof g.grant_id === 'number' && Number.isFinite(expiresAt) ? [{ grantId: g.grant_id, name: str(g.name), expiresAt }] : []
+  })
+}
+
+/** "Screen control: mm-shop-main until 14:32" (the user's local time). */
+export function screenControlLine(g: PaneScreenGrant): string {
+  const d = new Date(g.expiresAt)
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return `Screen control: ${g.name} until ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 /** The one line shown when the front desk's roster connection predates the developer lines (tasks 038/039). */

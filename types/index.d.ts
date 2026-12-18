@@ -125,6 +125,9 @@ export type PaneModels = { totalTasks: number; cells: PaneModelCell[] };
 export type PaneHidden = { projects: string[]; workstreams: { project: string; name: string }[] };
 
 /** Everything the pane, band and status line draw, built from one round of roster calls. */
+/** One active screen-control grant: who has it and until when (ms since the epoch). */
+export type PaneScreenGrant = { grantId: number; name: string; expiresAt: number };
+
 export type PaneView = {
   projects: PaneProject[];
   /** Every open item, as the roster listed them (the band, status line and toasts count these). */
@@ -137,6 +140,8 @@ export type PaneView = {
   /** Per-model scorecard (task 045); null when the roster is older than that. */
   models: PaneModels | null;
   hidden: PaneHidden;
+  /** Active screen-control grants (task 055); empty when none, so no line is drawn. */
+  screenControl: PaneScreenGrant[];
   isPaused: boolean;
   /** Plain lines for sessions over a process limit. */
   overLimits: string[];

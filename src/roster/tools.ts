@@ -60,6 +60,7 @@ import { registerVoiceTools } from './tools-voice.ts';
 import { registerRecoveryTools } from './tools-recovery.ts';
 import { registerTidyTools } from './tools-tidy.ts';
 import { registerSkillTools } from './skill-broker.ts';
+import { registerScreenTools } from './tools-screen.ts';
 
 export interface Identity {
   sessionId: number | null;
@@ -404,7 +405,9 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
         if (before.watched_by === caller.id && before.addressed_to !== caller.id) {
           throw new Error(`Item #${before.id} is only watched by you: it is addressed to session #${before.addressed_to}, so you cannot answer it`);
         }
-        let item = answerItem(db, a.item_id, a.answer);
+        const isScreenRequest = db.prepare('SELECT 1 FROM screen_grants WHERE item_id = ?').get(a.item_id) !== undefined;
+        if (isScreenRequest && caller.role !== 'front-desk') throw new Error('Only the front desk answers a screen-control request (it carries the user\'s words).');
+        let item = answerItem(db, a.item_id, a.answer, new Date(), caller);
         // The front desk asked this itself: it already has the answer and nobody else will act, so close it, no nudge to itself.
         if (before.raised_by !== null && before.raised_by === before.addressed_to && getSession(db, before.raised_by)?.role === 'front-desk') {
           item = closeItem(db, item.id);
@@ -699,4 +702,5 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
   registerRecoveryTools(server, ctx);
   registerTidyTools(server, ctx);
   registerSkillTools(server, ctx);
+  registerScreenTools(server, ctx);
 }

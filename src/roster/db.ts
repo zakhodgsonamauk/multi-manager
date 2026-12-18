@@ -101,6 +101,19 @@ CREATE TABLE IF NOT EXISTS model_ledger (
   reason TEXT,
   at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS screen_grants (
+  id INTEGER PRIMARY KEY,
+  roster_session_id INTEGER REFERENCES sessions(id),
+  claude_session_id TEXT,
+  item_id INTEGER REFERENCES items(id),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'active', 'refused', 'revoked', 'expired')),
+  reason TEXT,
+  game INTEGER NOT NULL DEFAULT 0,
+  granted_at TEXT,
+  expires_at TEXT,
+  revoked_at TEXT,
+  created_at TEXT NOT NULL
+);
 `;
 
 export function resolveDbPath(env: Env = process.env): string {

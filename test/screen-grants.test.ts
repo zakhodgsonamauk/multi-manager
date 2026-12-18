@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { LaunchDeps } from '../src/launch/runner.ts';
+import { registerRosterTools, type ToolContext } from '../src/roster/tools.ts';
+import { answerItem, listItems } from '../src/roster/items.ts';
+import { addProject, requireWorkstream } from '../src/roster/projects.ts';
+import { requestScreenAccess } from '../src/roster/screen-request.ts';
+import { activeGrants, hasAccess, isYes, revokeGrant } from '../src/roster/screen-grants.ts';
+import { registerSession, setSessionState, startFrontDesk } from '../src/roster/sessions.ts';
+import { tempRoster } from './helpers.ts';
+
+const T0 = new Date('2026-12-18T10:00:00.000Z');
+const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+
+function setup(t: TestContext) {
+  const db = tempRoster(t);
+  const desk = startFrontDesk(db, 'mm-front-desk', T0);
+  const project = addProject(db, { name: 'alpha', folder: 'C:\\a' });
+  const main = requireWorkstream(db, project.id, 'main');
+  const arch = registerSession(db, { role: 'architect', parentId: desk.id, projectId: project.id, workstreamId: main.id, name: 'mm-alpha-main' }, T0);
+  const other = registerSession(db, { role: 'developer', parentId: arch.id, projectId: project.id, workstreamId: main.id, name: 'mm-alpha-other' }, T0);
+  return { db, desk, arch, other };
+}
+
+test('yes rule table (gap 4)', () => {
+  const yes = ['y', 'yes', 'Yes', ' YES. ', 'ok', 'okay', 'approve', 'approved', 'allow', 'yes please', 'yes, go', 'Yes!', 'yes\tgo'];
+  const no = ['no', 'not now', 'yesterday', 'yes-man', 'maybe', '', 'okay but no', 'y es', 'approval', 'nope', 'yeah'];
+  for (const a of yes) assert.equal(isYes(a), true, `"${a}" is a yes`);
+  for (const a of no) assert.equal(isYes(a), false, `"${a}" is not a yes`);
+});
+
+test('request raises one question to the front desk and a pending grant; the gate still denies (5)', (t) => {
+  const { db, desk, arch } = setup(t);
+  const r = requestScreenAccess(db, arch, { reason: 'Click through the settings page', game: false }, T0);
+  assert.equal(r.existing, false);
+  assert.equal(r.item.kind, 'question');
+  assert.equal(r.item.addressed_to, desk.id);
+  assert.match(r.item.body, /^mm-alpha-main \(architect, alpha\/main\) asks to use screen control \(mouse, keyboard, screenshots\) until /);
+  assert.match(r.item.body, /Reason: Click through the settings page\. Answer yes to allow, anything else refuses\.$/);
+  assert.match(r.item.body, /until \d\d:\d\d\. Reason:/);
+  assert.equal(r.grant.state, 'pending');
+  assert.equal(r.grant.item_id, r.item.id);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(1)), false);
+  assert.equal(listItems(db, { states: ['open'] }).filter((i) => i.kind === 'question').length, 1);
+});
+
+test('a game request says so in the question', (t) => {
+  const { db, arch } = setup(t);
+  const r = requestScreenAccess(db, arch, { reason: 'Test the mod in game', game: true }, T0);
+  assert.match(r.item.body, /This includes starting or playing a game\./);
+  assert.equal(r.grant.game, 1);
+});
+
+test('a second request while one is pending returns the same item and raises nothing new', (t) => {
+  const { db, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  const b = requestScreenAccess(db, arch, { reason: 'y', game: false }, at(5));
+  assert.equal(b.existing, true);
+  assert.equal(b.item.id, a.item.id);
+  assert.equal(listItems(db).length, 1);
+});
+
+test('answered "yes please" allows; "no" and "not now" refuse (5)', (t) => {
+  const { db, desk, arch, other } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes please', at(2), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(3)), true);
+  const b = requestScreenAccess(db, other, { reason: 'x', game: false }, T0);
+  answerItem(db, b.item.id, 'not now', at(2), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: other.id }, at(3)), false);
+  const states = db.prepare('SELECT roster_session_id, state FROM screen_grants ORDER BY id').all().map((r) => `${r.roster_session_id}:${r.state}`);
+  assert.deepEqual(states, [`${arch.id}:active`, `${other.id}:refused`]);
+  const c = requestScreenAccess(db, other, { reason: 'again', game: false }, at(4));
+  answerItem(db, c.item.id, 'no', at(5), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: other.id }, at(6)), false);
+});
+
+test('the grant lasts 2 hours from the yes (6)', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(10), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(10 + 119)), true);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(10 + 121)), false);
+});
+
+test('stopped session loses access (6)', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(1), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(2)), true);
+  setSessionState(db, arch.id, 'stopped');
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(3)), false);
+});
+
+test('revoke ends access at once; only the front desk or the owner may revoke (6, gap 12)', (t) => {
+  const { db, desk, arch, other } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(1), desk);
+  assert.throws(() => revokeGrant(db, a.grant.id, other, at(2)), /Only the front desk/);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(2)), true);
+  revokeGrant(db, a.grant.id, desk, at(3));
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(3)), false);
+  const b = requestScreenAccess(db, arch, { reason: 'x', game: false }, at(4));
+  answerItem(db, b.item.id, 'ok', at(5), desk);
+  revokeGrant(db, b.grant.id, arch, at(6));
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(7)), false);
+});
+
+test("a grant for session A leaves session B denied (7)", (t) => {
+  const { db, desk, arch, other } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(1), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: other.id }, at(2)), false);
+  assert.equal(hasAccess(db, { rosterSessionId: other.id, claudeSessionId: 'zzz' }, at(2)), false);
+});
+
+test('a game check needs a game grant', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(1), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id, game: true }, at(2)), false);
+});
+
+test('a request unanswered after 2 hours is refused; a late yes does not grant', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(130)), false);
+  answerItem(db, a.item.id, 'yes', at(130), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(131)), false);
+  const b = requestScreenAccess(db, arch, { reason: 'again', game: false }, at(140));
+  assert.notEqual(b.item.id, a.item.id);
+});
+
+test('active grants list for the panel, expired ones drop out and the next write marks them expired', (t) => {
+  const { db, desk, arch, other } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  answerItem(db, a.item.id, 'yes', at(1), desk);
+  const list = activeGrants(db, at(2));
+  assert.equal(list.length, 1);
+  assert.equal(list[0].session_name, 'mm-alpha-main');
+  assert.equal(activeGrants(db, at(200)).length, 0);
+  requestScreenAccess(db, other, { reason: 'x', game: false }, at(200));
+  assert.equal(db.prepare('SELECT state FROM screen_grants WHERE id = ?').get(a.grant.id)?.state, 'expired');
+});
+
+// Through the tool layer (send-back 1): who may answer a screen-control request.
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+async function viaTools(t: TestContext) {
+  const { db, desk, arch, other } = setup(t);
+  const as = async (sessionId: number, role: 'front-desk' | 'architect' | 'developer') => {
+    const ctx: ToolContext = { db, identity: { sessionId, role }, pluginRoot: '.', launch: { db, deps: {} as LaunchDeps, pluginRoot: '.', env: {} } };
+    const server = new McpServer({ name: 'test', version: '0.0.0' });
+    registerRosterTools(server, ctx);
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'c', version: '0.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    t.after(() => client.close());
+    return async (name: string, args: Record<string, unknown> = {}) => {
+      const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+      const text = r.content.map((c) => c.text).join('\n');
+      return { error: r.isError === true, text, json: (): Json => JSON.parse(text) };
+    };
+  };
+  return { db, desk, arch, other, as };
+}
+
+test('through the tools: a session answering its own request "yes" is refused and the gate still denies', async (t) => {
+  const { db, desk, arch, other, as } = await viaTools(t);
+  const archCall = await as(arch.id, 'architect');
+  const req = (await archCall('request_screen_access', { reason: 'click around' })).json();
+  assert.equal(typeof req.item_id, 'number');
+  const self = await archCall('answer_item', { item_id: req.item_id, answer: 'yes' });
+  assert.equal(self.error, true);
+  assert.match(self.text, /Only the front desk answers a screen-control request/);
+  const devCall = await as(other.id, 'developer');
+  const dev = await devCall('answer_item', { item_id: req.item_id, answer: 'yes' });
+  assert.equal(dev.error, true);
+  assert.match(dev.text, /Only the front desk answers a screen-control request/);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, new Date()), false);
+  assert.equal(db.prepare('SELECT state FROM screen_grants WHERE id = ?').get(req.grant_id)?.state, 'pending');
+  const deskCall = await as(desk.id, 'front-desk');
+  const ok = await deskCall('answer_item', { item_id: req.item_id, answer: 'yes please' });
+  assert.equal(ok.error, false, ok.text);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, new Date()), true);
+});
+
+test('through the tools: the front desk answering "no" refuses; plain answerItem without an answerer activates nothing', async (t) => {
+  const { db, desk, arch, as } = await viaTools(t);
+  const req = (await (await as(arch.id, 'architect'))('request_screen_access', { reason: 'x' })).json();
+  await (await as(desk.id, 'front-desk'))('answer_item', { item_id: req.item_id, answer: 'not now' });
+  assert.equal(db.prepare('SELECT state FROM screen_grants WHERE id = ?').get(req.grant_id)?.state, 'refused');
+  const again = requestScreenAccess(db, arch, { reason: 'y', game: false }, new Date());
+  answerItem(db, again.item.id, 'yes');
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, new Date()), false);
+});

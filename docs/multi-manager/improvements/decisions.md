@@ -142,3 +142,11 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: games-chat and gta-v-mods keep their own copies and stay pre-approved, as today.
 - Limit stated to the user: the gate stops ordinary use without a yes; it cannot stop a session that deliberately forges a database row or edits its own config.
 - 2026-12-18 (gap check): starting Nuclear Option needs a grant asked with `game: true` ("This includes starting or playing a game." in the question); a plain screen-control yes does not cover it. Plain tabs: "allow screen control and game". Why: the user's wish "don't start the game please, come to me for testing".
+
+## 2026-12-18 Task 055 build details (developer #905)
+- Decision: the hook script takes a mode argument (`mcp`, `shell`, `prompt`) instead of reading the event name from its input, so a garbage input still gets the right failure rule (mcp denies, shell allows, prompt never blocks).
+- Decision: the shared copy gets its key through the `WINDOWS_MCP_AUTH_KEY` environment variable (windows-mcp supports it), not `--auth-key`, so the key never shows in the process list or a log.
+- Decision: active grants reach the panel inside the existing `status` answer (`screen_control`) instead of a third tool; an older roster simply sends none.
+- Decision: hook entries in `settings.json` use the same one-string `node "<path>" <mode>` form as the user's other hooks. Port defaults to 8766; `--port` overrides on `install` and `start` (the config URL and start-up file carry it).
+- Decision: Nuclear Option's Steam id is 2168680, read from `I:\SteamLibrary\steamapps\appmanifest_2168680.acf` (name "Nuclear Option"); libraries found through `C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf`.
+- 2026-12-18 (review round 1): only the front desk can answer a screen-control request (the tool refuses others, and a grant activates only on a front-desk answer); the typed phrase is ignored in Multi-Manager sessions (they get prompts the user did not type). Remaining limit for plain tabs: a loop or scheduled prompt a model set for itself, of exactly the phrase, would count.

@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { iso, many } from './db.ts';
 import { activeGoals } from './goals.ts';
 import { ACTION_KINDS, INFO_KINDS, type ItemKind, type ItemState } from './items.ts';
+import { activeGrants } from './screen-grants.ts';
 import { listProjects, listWorkstreams, type Project, type Workstream } from './projects.ts';
 import { frontDesk, runningArchitect, runningProjectManager, type Session } from './sessions.ts';
 import { spendForGoal, spendToday } from './spend.ts';
@@ -103,6 +104,8 @@ export interface StatusSummary {
   projects: ProjectStatus[];
   /** What the user hid and can show again: archived projects and archived workstreams (of shown projects) with nothing running. */
   hidden: { projects: { name: string }[]; workstreams: { project: string; name: string }[] };
+  /** Screen-control grants active right now (the pane shows one line each, with Revoke). */
+  screen_control: { grant_id: number; name: string; expires_at: string }[];
 }
 
 const ITEM_SELECT = `SELECT i.id, i.kind, i.state, i.body, i.answer, i.goal_id, i.seen, i.created_at,
@@ -232,6 +235,7 @@ export function statusSummary(db: DatabaseSync, now: Date = new Date(), staleAft
     ),
     waiting_for_user: needsAction,
     hidden,
+    screen_control: activeGrants(db, now).map((g) => ({ grant_id: g.id, name: g.session_name, expires_at: g.expires_at ?? '' })),
     projects: all
       .filter(isShown)
       .map((project) => projectStatus(db, project, now, staleAfterMinutes, desk.id)),

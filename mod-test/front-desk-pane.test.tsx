@@ -90,6 +90,8 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
     managerDigest: undefined as unknown,
     /** How many of the next ui.status calls throw. */
     statusFailures: 0,
+    /** Active screen-control grants the status answer carries (task 055). */
+    screenControl: [] as { grant_id: number; name: string; expires_at: string }[],
     /** Tools that never answer (a hung roster). */
     hang: new Set<string>(),
     /** The roster's front desk fresh-start marks (task 051), on the test clock; `missing`: an older roster without the tool. */
@@ -116,6 +118,7 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
           generated_at: '2026-10-21T10:05:00.000Z',
           stale_after_minutes: 30,
           waiting_for_user: roster.items.map(i => ({ raised_by_running: true, ...i })),
+          screen_control: roster.screenControl,
           projects: roster.projects
             ? [
                 {
@@ -213,6 +216,9 @@ function fakeRoster(options: { items?: Item[]; busy?: boolean; projects?: boolea
         }
       case 'close_item':
         return { id: args.item_id, state: 'closed' }
+      case 'revoke_screen_access':
+        roster.screenControl = roster.screenControl.filter(g => g.grant_id !== args.grant_id)
+        return { grant: { id: args.grant_id, state: 'revoked' } }
       case 'update_goal':
         return { id: args.goal_id, state: args.state }
       case 'archive_workstream':
@@ -2135,4 +2141,31 @@ test('a question the front desk raised itself shows in Needs you as "front desk"
   await ui.unmount()
   await $.prompt.submit({ text: 'what is new?', wait: false, origin: { kind: 'composer' } })
   expect(fake.roster.contexts.at(-1)?.[0]).toContain('answered item #30 (question, from front desk): "Yes, deploy."')
+})
+
+test('screen control line shows with Revoke, which calls revoke_screen_access; no grant, no line (12)', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.roster.screenControl = [{ grant_id: 5, name: 'mm-shop-main', expires_at: '2026-10-21T12:00:00.000Z' }]
+  fake.install(on)
+  await startFrontDesk($, clock)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const line = await ui.find({ type: 'Text', text: /^Screen control: mm-shop-main until \d\d:\d\d/ })
+  expect(line?.text).toMatch(/^Screen control: mm-shop-main until \d\d:\d\d $/)
+  await ui.press({ key: 'screen-revoke-5' })
+  await ui.unmount()
+  expect(fake.toolCalls('revoke_screen_access').map(c => c.args)).toEqual([{ grant_id: 5 }])
+})
+
+test('with no active grant the pane draws no Screen control line (12)', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
+  mock.env(on, {})
+  const fake = fakeRoster()
+  fake.install(on)
+  await startFrontDesk($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^Screen control/ })).toBeUndefined()
+  await ui.unmount()
 })

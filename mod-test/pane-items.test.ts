@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { waitingText, architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine } from '../hooks/roster-view.ts'
+import { waitingText, architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine, readScreenControl, screenControlLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -444,4 +444,15 @@ test('waiting: developers under a waiting architect keep their own state and sta
   const view = buildView({ status, health, items: [] }, NOW)
   expect(view.projects[0]!.workstreams[0]!.architect!.waitingText).toBe('waiting on you: #2438')
   expect(view.lanes.working.map(w => [w.name, w.state])).toEqual([['mm-shop-ui-dev-001-a', 'busy'], ['mm-shop-ui-dev-002-b', 'stuck']])
+})
+
+test('screen control: grants show as "Screen control: <name> until HH:MM"; none means no line (12)', () => {
+  const until = new Date(NOW + 90 * 60_000)
+  const hhmm = `${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}`
+  const view = buildView({ status: { ...status([]), screen_control: [{ grant_id: 7, name: 'mm-shop-main', expires_at: until.toISOString() }, { grant_id: 'x', name: 'bad' }] } }, NOW)
+  expect(view.screenControl).toHaveLength(1)
+  expect(screenControlLine(view.screenControl[0]!)).toBe(`Screen control: mm-shop-main until ${hhmm}`)
+  expect(view.screenControl[0]?.grantId).toBe(7)
+  expect(buildView({ status: status([]) }, NOW).screenControl).toEqual([])
+  expect(readScreenControl(undefined)).toEqual([])
 })

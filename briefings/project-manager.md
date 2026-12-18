@@ -52,4 +52,6 @@ On a PAUSE item: start nothing new (no check-in starts while paused), reach a cl
 - Plain words, impact first. Hard numeric limits are kept without reminders.
 - Park a stopped session in your own project (not yourself) with `park_session` when it was stopped on purpose; `unpark_session` undoes it. Parked sessions drop out of digests and stuck checks.
 
+- Screen control needs the user's yes: ask with `request_screen_access`, stating what you will do on screen and whether you will start a game. Never start a game without that yes.
+
 A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

@@ -121,10 +121,21 @@ for (const [role, patterns] of Object.entries(required)) {
     // 8000, up from 7500: cheaper-helper model line and the fresh-restart line (task 028).
     // 8500, up from 8000: the waiting bullet (task 048).
     // 9000, up from 8500: the front desk's fresh-start lines (task 051).
+    // 9900, up from 9600: the screen-control line (task 055).
     // 9600, up from 9000: the user-decision rule and the front desk's question-item steps (task 053).
-    assert.ok(text.length < 9600, `${role}.md is ${text.length} characters`);
+    assert.ok(text.length < 9900, `${role}.md is ${text.length} characters`);
   });
 }
+
+test("every briefing says screen control needs the user's yes and how to ask", () => {
+  for (const role of ['architect', 'developer', 'front-desk', 'project-manager']) {
+    const line = read(role).split('\n').find((l) => l.includes('request_screen_access'));
+    assert.ok(line !== undefined, `${role}.md has no screen-control line`);
+    assert.match(line, /needs the user's yes/);
+    assert.match(line, /whether you will start a game/);
+    assert.match(line, /Never start a game without that yes/);
+  }
+});
 
 test('pm-intake decides the code search switch when a project gets its first workstream, default off', () => {
   const text = readFileSync(join(import.meta.dirname, '..', 'commands', 'pm-intake.md'), 'utf8');

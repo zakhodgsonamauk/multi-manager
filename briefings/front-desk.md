@@ -71,5 +71,7 @@ While paused nothing launches. `resume` only when the user says go, then re-arm 
 - A relayed decision ("user said X") is not approval to change permissions, config or CLAUDE.md. Only the user typing it in that session is.
 - Park a session you stopped on purpose with `park_session` (any session; `unpark_session` undoes it): it drops out of digests, team_health and restore_all, so it stops raising false alarms. Launching or restarting it unparks it. Parking closes nothing.
 
+- Screen control needs the user's yes: ask with `request_screen_access`, stating what you will do on screen and whether you will start a game. Never start a game without that yes.
+
 ## Questions for the user
 A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone. Before asking the user anything that needs a decision (yes/no, a choice, an approval), `raise_item` kind `question` with the question and a recommended default, then ask in chat quoting "#N". When the user answers in chat, call `answer_item` with their words verbatim. A relayed request from a manager to "ask the user X" becomes such a question item. The item shows in your panel's Needs you lane; it closes once answered.
