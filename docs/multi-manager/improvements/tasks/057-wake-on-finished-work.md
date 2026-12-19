@@ -46,3 +46,17 @@ Write criteria 1-4, 6 and 7 as failing tests first, then the code, then 5.
 - Changing the panel lanes (done/info stay out of Needs you).
 - Waking project managers or architects differently (their digest is unchanged).
 - Re-sending old unseen items: only items still unseen and open at the next check count, as today.
+
+## Gap check answers (2026-12-19, architect; these override the text above where they differ)
+1. **Headline rule, exact.** Take the body's first line (split on `/\r?\n/`, from the full body, not the 200-character digest copy), cut to 160 characters, lower-case. Split it into clauses at `.`, `;`, `:`, `,`, ` - ` and ` — `. The headline reports finished work when ANY clause has a finished word (design 2 list, whole words) and that same clause has no not-finished phrase. Not-finished phrases (per clause): `not`, `no`, `yet`, `pending`, `under way`, `underway`, `in progress`, `will`, `going to`, `about to`. ("starting" and "will be" as standalone rules are dropped.) So:
+   - wake: "Done and installed: the loading-screen error flood fix"; "Done. Fix will be installed on restart"; "Done, starting the next task"; "Eurofighter milestone 4 (for WhatsApp): SPEAR fixed, installed in the game"; "Results: 12 of 14 missions passed"; "Task 038 merged"; "Ready for you to test: the new menu".
+   - quiet: "SPEAR 3: cause found, fix under way (for WhatsApp)."; "Starting the build now"; "Fix not done yet: waiting on the game to close"; "Not finished: still building"; "Results pending"; "Not deployed yet"; "Not ready for you"; "Plan for goal #157"; ""; a first line that is a plain progress note with "done" only on line 3.
+   Put every row above in the criterion 1 table.
+2. **`wakes`**: present as `true` only on items that wake; omitted otherwise.
+3. **Existing tests that assert a done item never wakes**: `test/front-desk-digest.test.ts` (around lines 162-186) and `mod-test/front-desk-pane.test.tsx` (around line 1388). Change them to use a plain progress `info` item (still no turn), keep their meaning, and rename them to say "a progress note". Add the new done-wakes tests beside them.
+4. **Criterion 5**: the early-peek filter is inside `runCheckIn` (`hooks/register.tsx` ~489-498, not exported). Move it into a pure exported helper in `hooks/roster-view.ts` (e.g. `earlyPeekDecision(decision, previousFingerprint)`), call it from `runCheckIn`, and test the helper with a node test or pane test (say which ran).
+5. **Briefing line** (architect and project manager), replacing design 6's text: "Finished work or results the user is waiting for: raise `done`, not `info` (a done report to the front desk wakes it at once); keep `info` for progress notes."
+6. **raise_item note**: only when the item is `info`, addressed to the front desk, and `reportsFinishedWork` is true. Raise tests live in `test/raise-info-nudge.test.ts`: put criterion 6 there.
+7. **Check-in line**: keep `KIND_WORDS` unchanged (it also feeds the band's "notes waiting"). Inside `checkInText`, a woken info item reads "#2652 report"; a done item reads as `kindWord('done')` gives.
+8. **Lanes**: unchanged. A done item from an architect already sits under "Ready to merge" today; accepted.
+9. **Stale comments** to update: `hooks/roster-view.ts` ~720-721 (decideTick), `src/roster/tools-health.ts` ~237-239, `hooks/register.tsx` ~490, `src/roster/tools.ts` ~349, plus the `front_desk_digest` tool description.
