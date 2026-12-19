@@ -1,6 +1,6 @@
 # 059 — A fresh restart never stalls
 
-Goal #169. Branch: `<filled in at dispatch>`. Return report: `docs/multi-manager/improvements/tasks/059-fresh-restart-never-stalls.return.md` on that branch.
+Goal #169. Branch: `worktree-mm-multi-manager-improvements-dev-059-fresh-restart`. Return report: `docs/multi-manager/improvements/tasks/059-fresh-restart-never-stalls.return.md` on that branch.
 
 User's go, verbatim (2026-12-19, answering the front desk's offer to hand this bug over): "sure, pass it on to multi-manager"
 

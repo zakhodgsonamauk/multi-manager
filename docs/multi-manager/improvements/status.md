@@ -23,10 +23,10 @@ Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports
 
 Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "Run the AI Vs AI again..."). State: done 2026-12-19. Sign-off #2673 answered: "Oh fuck me it's not that complicated. If I tell you to do something, you do it". Task 058, built by the architect.
 
-Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). State: awaiting sign-off. Task 059.
+Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). State: in-progress. Plan signed off 2026-12-19, item #2739 ("go"). Task 059.
 
 ## In flight
-- none
+- 059 A fresh restart never stalls: developer #962 (Sonnet, 3/5), tab mm-multi-manager-improvements-dev-059-fresh-restart, branch `worktree-mm-multi-manager-improvements-dev-059-fresh-restart`, dispatched 16:49.
 
 ## Merged
 - 058 Screen yes-check takes any instruction from the user unless it refuses (no, wait, condition, question, busy, "I'll do it"): built on main 2026-12-19. Replay of #2670's real answer on a roster snapshot opened access. Live only after the front desk reconnects its roster connection.
@@ -47,7 +47,7 @@ Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). St
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- 059 A fresh restart never stalls (`tasks/059-fresh-restart-never-stalls.md`): plan sign-off asked.
+- none
 
 ## Paused / parked
 - none
