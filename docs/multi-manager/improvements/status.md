@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-12-19 09:40
+Updated: 2026-12-19 12:22
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -21,8 +21,10 @@ Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requ
 
 Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: done 2026-12-19 (057 merged `e82d069` + `c73d922`; checked on the 28 real reports since last night). Plan signed off 2026-12-19, item #2653 ("approve").
 
+Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "Run the AI Vs AI again..."). State: awaiting-signoff, item #2673 (exact rule change). Task 058, built by the architect.
+
 ## In flight
-- none
+- 058 waits on sign-off #2673
 
 ## Merged
 - 056 Screen-access check accepts a clear go; requests wait 24 hours; answer reply says if access opened: `2c0c64c` (2026-12-19, after send-back round 1; architect added condition words from the outside review). Replayed last night's answers on a roster copy: all four go wordings open, "yes but wait" and the complaint refuse, a 25-hour-late yes refuses.
