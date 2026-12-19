@@ -17,15 +17,16 @@ Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user
 
 Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress (built, installed; live panel check owed). Plan signed off 2026-12-18, item #2508 ("approve").
 
-Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: in-progress. Plan signed off 2026-12-19, item #2649 ("approve").
+Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: done 2026-12-19 (056 merged `2c0c64c`; replay on a roster copy passed). Plan signed off 2026-12-19, item #2649 ("approve").
 
-Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: in-progress. Plan signed off 2026-12-19, item #2653 ("approve").
+Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: done 2026-12-19 (057 merged `e82d069` + `c73d922`; checked on the 28 real reports since last night). Plan signed off 2026-12-19, item #2653 ("approve").
 
 ## In flight
-- 056 screen yes-check (send-back round 1): developer #935 (Haiku), tab mm-multi-manager-improvements-dev-056-screen-yes, branch worktree-mm-multi-manager-improvements-dev-056-screen-yes
+- none
 
 ## Merged
-- 057 Wake the front desk on done reports and finished-work notes: `e82d069` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck). Live check on a copy of the roster owed.
+- 056 Screen-access check accepts a clear go; requests wait 24 hours; answer reply says if access opened: `2c0c64c` (2026-12-19, after send-back round 1; architect added condition words from the outside review). Replayed last night's answers on a roster copy: all four go wordings open, "yes but wait" and the complaint refuse, a 25-hour-late yes refuses.
+- 057 Wake the front desk on done reports and finished-work notes: `e82d069` + `c73d922` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck; added saved/packaged/confirmed/built after checking the 28 real reports since last night: 13 wake, incl. #2652).
 - 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).
 - 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Checked 13:31 on a copy of the live roster with the real health code: waiting means no alarm, the control raises one, repeats raise no second alarm, a new question closes the open alarm. The "waiting on you: #N" panel line was not seen live (user in a game).
 - 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check passed 2026-11-29 13:18: a front-desk test question (#2452) showed in Needs you, was answered from the panel, left the panel and closed in the roster.
@@ -52,4 +53,5 @@ Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports
 - F3 (2026-11-29) Opened "Idle (N)" lines are not indented under their heading (cosmetic). Nuclear Option Test Bed shows 90 open goals (old goals never closed): data tidy for the front desk.
 
 ## Next
+Goals #156 and #157 done. Both take effect in roster connections started after 09:36 2026-12-19 (front desk: answers and wake; each asking session: 24-hour window).
 All five goals (#136, #140, #143, #145, #147) done. Optional, when the user is not in a game: screenshot the panel while a real sign-off or question from a manager is open, to see the "waiting on you: #N" line live. Other owed check: ListAgents name check (043) on a launch from a roster connection started after `4b5a01f`. Outside reviews need the local Ollama program running. Never switch windows or click while the user is in a game unless they said to test. Start nothing new without the user's go.
