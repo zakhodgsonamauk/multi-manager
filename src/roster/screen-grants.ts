@@ -37,16 +37,38 @@ export interface ActiveGrant extends ScreenGrant {
   session_name: string;
 }
 
-/** Words that refuse a go wherever they appear (after "stop asking" is removed). */
+/**
+ * Words that refuse a go wherever they appear (after "stop asking" is removed): no, wait, a condition, a delay,
+ * "do it myself", "play it safe", "something else".
+ */
 const HOLD_WORDS = new Set([
   'no', 'nope', 'nah', 'not', "don't", 'dont', 'never', 'wait', 'hold', 'later', 'stop', 'cancel', 'deny', 'denied', 'refuse', 'refused',
   'but', 'until', 'after', 'unless', 'tomorrow', 'maybe', 'if', 'once', 'when', 'provided', 'only', 'except',
   "can't", 'cant', 'cannot', "won't", 'wont', "shouldn't", "isn't", 'hang', 'let', 'think', 'yet', 'instead', 'rather', 'first', 'myself',
-  'soon', 'tonight', 'hour', 'hours', 'minute', 'minutes', 'why', 'what', 'who', 'how',
-  'before', 'subject', 'should', 'without', 'nothing', 'barring', 'condition', 'long',
+  'soon', 'tonight', 'hour', 'hours', 'minute', 'minutes', 'sec', 'moment', 'late', 'busy',
+  'before', 'subject', 'without', 'nothing', 'barring', 'condition', 'long', 'away', 'safe', 'else',
+  'leave', 'skip', 'forget', 'ignore', 'bother', 'pause', 'playing', 'afk', 'nevermind',
 ]);
-/** Words that open a go when they are the first word of the first clause. */
-const GO_WORDS = new Set(['yes', 'yep', 'yeah', 'yup', 'ok', 'okay', 'sure', 'approve', 'approved', 'allow', 'allowed', 'proceed']);
+/** Phrases that refuse wherever they appear: the user is busy on the screen or will do it themselves. */
+const HOLD_PHRASES = [/\bin (a |the )?game\b/, /\bmid game\b/, /\bi'?ll\b/, /\bi will\b/, /\bi'?m (on|using)\b/];
+/** The only words that are a go on their own, as a one-word answer. */
+const ONE_WORD_GO = new Set([
+  'yes', 'yep', 'yeah', 'yup', 'y', 'ok', 'okay', 'k', 'sure', 'fine', 'approve', 'approved', 'allow', 'allowed', 'proceed',
+  'go', 'start', 'run', 'play', 'launch', 'open', 'continue', 'do',
+]);
+/** Answers made only of these words acknowledge, they do not tell the session to do anything. */
+const FILLER_WORDS = new Set(['thanks', 'thank', 'you', 'cheers', 'ta', 'mate', 'noted', 'seen', 'hmm', 'hm', 'lol', 'haha', 'ah', 'oh']);
+/** A clause opening with one of these is a question even without a question mark ("is it safe", "why"). */
+const QUESTION_WORDS = new Set(['why', 'what', 'how', 'who', 'which', 'where', 'is', 'are', 'am', 'was', 'were', 'does', 'did']);
+/** These open a question only when followed by a person ("do you want", "should i"); "do it" is an instruction. */
+const QUESTION_PAIRS = new Set(['do', 'shall', 'should', 'have', 'has']);
+const PEOPLE = new Set(['you', 'i', 'we', 'they', 'he', 'she']);
+/** A clause opening with one of these (after any leading filler) is the user talking about themselves, not telling. */
+const FIRST_PERSON = new Set(['i', "i'm", 'im', "i've", 'ive', "i'd", 'id', 'me', 'my', 'we', "we're", 'were', "we've", 'us', 'our']);
+/** Leading words skipped before reading what a clause does ("so", "just", "please"). */
+const LEAD_FILLER = new Set(['so', 'and', 'then', 'just', 'please', 'now', 'ok', 'okay', 'oh', 'also', 'mate', 'right', 'well']);
+/** A first-person clause still tells when it says so ("I'm telling you", "I want you to run it"). */
+const TELLING = /\b(telling|told|want|need|asking) you\b/;
 
 /** Lower-case, straight quotes, single spaces. */
 function normalise(answer: string): string {
@@ -59,36 +81,37 @@ function normalise(answer: string): string {
     .replace(/\s+/g, ' ');
 }
 
-/** True when the first clause of the answer opens with a go in everyday words. */
-function startsWithGo(w: string[]): boolean {
-  const [a, b, c] = w;
+/** True when a clause (its words) tells the session to do something: not a question, not the user talking about themselves. */
+function isInstruction(clause: string[]): boolean {
+  let i = 0;
+  while (i < clause.length - 1 && LEAD_FILLER.has(clause[i] ?? '')) i++;
+  const w = clause.slice(i);
+  const [a, b] = w;
   if (a === undefined) return false;
-  if (GO_WORDS.has(a)) return true;
-  if (a === 'y') return w.length === 1;
-  if (a === 'do') return b === 'it' || b === 'that' || b === 'this' || (b === 'the' && w.length >= 3);
-  if (a === 'go' || a === 'start') {
-    if (w.length === 1) return true;
-    if (b === 'ahead' || b === 'on' || b === 'now' || b === 'it') return true;
-    if (b === 'for' && c === 'it') return w.length === 3;
-    return b === 'the' && w.length >= 3;
-  }
-  if (a === 'please') return b === 'do' || (b === 'go' && c === 'ahead');
-  return false;
+  if (QUESTION_WORDS.has(a)) return false;
+  if (QUESTION_PAIRS.has(a) && b !== undefined && PEOPLE.has(b)) return false;
+  if (FIRST_PERSON.has(a)) return TELLING.test(w.join(' '));
+  return true;
 }
 
 /**
- * The go rule: a clear go in everyday words opens a request; anything negative, conditional or questioning refuses.
- * Trim and lower-case; a question mark refuses; "stop asking" is impatience, not a refusal and is dropped; any hold word
- * refuses; then the first clause must open with a go.
+ * The go rule (user, 2026-12-19, sign-off #2673: "If I tell you to do something, you do it"): the user's words on a
+ * screen request are a go unless they say no, wait, a condition or a question. Trim and lower-case; a question mark
+ * refuses; "stop asking" is impatience and is dropped; any hold word refuses; a one-word answer must be a go word;
+ * pure thanks or acknowledgement refuses; otherwise at least one clause must tell: not a question, and not the user
+ * talking about themselves ("I'm in a game", "I'll do it") unless it says so ("I'm telling you").
  */
 export function isGo(answer: string): boolean {
   if (answer.trim() === '👍') return true;
   const text = normalise(answer).replace(/stop asking/g, ' ');
   if (text.includes('?') || text.trim() === '') return false;
   const words = text.replace(/[.,!;:]/g, ' ').split(' ').filter((w) => w !== '');
-  if (words.some((w) => HOLD_WORDS.has(w))) return false;
-  const firstClause = text.split(/[.,!;:]/)[0] ?? '';
-  return startsWithGo(firstClause.split(' ').filter((w) => w !== ''));
+  if (words.length === 0 || words.some((w) => HOLD_WORDS.has(w))) return false;
+  if (HOLD_PHRASES.some((p) => p.test(text))) return false;
+  if (words.length === 1) return ONE_WORD_GO.has(words[0] ?? '');
+  if (words.every((w) => FILLER_WORDS.has(w))) return false;
+  const clauses = text.split(/[.,!;:]/).map((c) => c.split(' ').filter((w) => w !== '')).filter((c) => c.length > 0);
+  return clauses.some(isInstruction);
 }
 
 export function getGrant(db: DatabaseSync, id: number): ScreenGrant | undefined {

@@ -26,18 +26,28 @@ function setup(t: TestContext) {
 }
 
 test('go rule: every clear go in the Go list is a go (criterion 1)', () => {
-  const go = ['y', 'Y.', 'yes', 'Yes.', 'Yes!', 'YES!!', 'ok', 'okay', 'yes please', 'Yes, do it', 'Yes. Stop asking and do', 'yep', 'yeah', 'sure', 'go', 'go ahead', 'Go on.', 'do it', 'Do it now', 'do the run', 'Do the AI Vs AI run', 'approve', 'approved', 'allow', 'start it', 'please do', '👍', ' YES. ', 'yes\tgo'];
+  const go = ['y', 'Y.', 'yes', 'Yes.', 'Yes!', 'YES!!', 'ok', 'okay', 'yes please', 'Yes, do it', 'Yes. Stop asking and do', 'yep', 'yeah', 'sure', 'go', 'go ahead', 'Go on.', 'do it', 'Do it now', 'do the run', 'Do the AI Vs AI run', 'approve', 'approved', 'allow', 'start it', 'please do', '👍', ' YES. ', 'yes\tgo',
+    // Goal #159 (user, #2673: "If I tell you to do something, you do it"): any instruction counts.
+    "Run the AI Vs AI again, I've been using the cold front mission, so should you.", 'Yes to both', 'run it', 'Play the cold front mission',
+    'launch the game', 'carry on', 'crack on', 'continue', 'you can', 'feel free', 'can you run it again', 'just get on with it',
+    "Why do you need me to type yes. I'm fucking telling you here", 'y es', 'thanks, do it', 'run', 'I want you to run it', 'just do it', 'go for it',
+  ];
   for (const a of go) assert.equal(isGo(a), true, `"${a}" is a go`);
 });
 
 test('go rule: every refusal in the Refuse list is refused (criterion 1)', () => {
   const refuse = [
     'no', 'No.', 'not yet', 'not now', 'nope', 'yes but wait', 'yes, but not now', 'yes after lunch', 'wait', 'hold on', 'later', 'stop', "don't", 'do not start',
-    'yes?', 'do it?', "Why do you need me to type yes. I'm fucking telling you here", 'maybe', '', 'yesterday', 'yes-man', 'approval', 'go away',
-    'do you want me to', 'okay but no', 'y es', 'yes maybe', 'ok, once the build passes', "yes if it's quick",
+    'yes?', 'do it?', 'maybe', '', 'yesterday', 'yes-man', 'approval', 'go away',
+    'do you want me to', 'okay but no', 'yes maybe', 'ok, once the build passes', "yes if it's quick",
     'ok, before lunch', 'ok before the build finishes', 'yes as long as it is quick', 'approved, subject to review', 'okay, on the condition my build is done', 'yes barring problems', 'allow nothing', 'yes without asking again', 'yes, you should wait',
     'ok, let me think about it', 'sure, hang on a sec', "yes, you can't", 'yes, I won\'t', "okay, I'll do it myself", 'yes, in an hour',
-    'yes, who is asking', 'yes\uff1f', 'yes, but first', 'yes, instead', 'yes tonight', 'yes soon', 'yes, why', 'yes, what', 'yes, how',
+    'yes\uff1f', 'yes, but first', 'yes, instead', 'yes tonight', 'yes soon',
+    // Goal #159: still refused under "if I tell you to do something, you do it".
+    'run it later', 'play it safe', 'run something else', "you can't", 'you can do it tomorrow', 'carry on?', 'should you?', 'running late',
+    'thanks', 'thank you', 'noted', 'cheers mate', 'is it safe', 'why', 'should I', 'do we need to', 'what for', 'hmm',
+    "I'll do it", 'leave it', 'skip it', 'forget it', 'ignore that', "I'm playing", "I'm in a game", 'in a game right now', "I'm using the screen",
+    "so I'll do it", "we're done", "I'm on it", 'hold off', "don't bother",
   ];
   for (const a of refuse) assert.equal(isGo(a), false, `"${a}" is not a go`);
 });

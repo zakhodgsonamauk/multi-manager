@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-12-19 12:22
+Updated: 2026-12-19 12:40
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -21,12 +21,13 @@ Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requ
 
 Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: done 2026-12-19 (057 merged `e82d069` + `c73d922`; checked on the 28 real reports since last night). Plan signed off 2026-12-19, item #2653 ("approve").
 
-Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "Run the AI Vs AI again..."). State: awaiting-signoff, item #2673 (exact rule change). Task 058, built by the architect.
+Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "Run the AI Vs AI again..."). State: done 2026-12-19. Sign-off #2673 answered: "Oh fuck me it's not that complicated. If I tell you to do something, you do it". Task 058, built by the architect.
 
 ## In flight
-- 058 waits on sign-off #2673
+- none
 
 ## Merged
+- 058 Screen yes-check takes any instruction from the user unless it refuses (no, wait, condition, question, busy, "I'll do it"): built on main 2026-12-19. Replay of #2670's real answer on a roster snapshot opened access. Live only after the front desk reconnects its roster connection.
 - 056 Screen-access check accepts a clear go; requests wait 24 hours; answer reply says if access opened: `2c0c64c` (2026-12-19, after send-back round 1; architect added condition words from the outside review). Replayed last night's answers on a roster copy: all four go wordings open, "yes but wait" and the complaint refuse, a 25-hour-late yes refuses.
 - 057 Wake the front desk on done reports and finished-work notes: `e82d069` + `c73d922` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck; added saved/packaged/confirmed/built after checking the 28 real reports since last night: 13 wake, incl. #2652).
 - 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).

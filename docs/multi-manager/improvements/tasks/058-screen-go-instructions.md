@@ -30,3 +30,6 @@ Focused command: `node --test test/screen-grants.test.ts test/screen-gate.test.t
 
 ## Out of scope
 Matching a WhatsApp message to a request (the front desk's judgement); grant lengths; the panel.
+
+## Outcome (2026-12-19)
+Sign-off #2673 answered, verbatim: "Oh fuck me it's not that complicated. If I tell you to do something, you do it". The opener list above was dropped for the wider rule in decisions.md (2026-12-19, Task 058): any instruction is a go unless it refuses. Built on main; tests and replay in progress.md.
