@@ -158,3 +158,9 @@ One dated entry per decision, newest last. Never rewrite an old entry: add a new
 - Decision: the answer_item reply says whether access opened and, if not, why, so the front desk tells the user at once.
 - Decision: the front desk briefing gains one line: answer an open screen request with the user's go words verbatim, from any channel; never ask them to retype yes; never answer without their words.
 - Unchanged: only the front desk's answer opens a grant; the typed phrase and the game-start gate as built in 055.
+
+## 2026-12-19 Task 057 (goal #157): wake the front desk on finished work
+- Context: game-patches reported finished work as an info item (#2652, "Done and installed: ..."); the panel wakes the front desk only for sign-off, question and blocked items, so the user had to ask. User, verbatim: "so why the fuck did i have to ask? why wasn't the fix completion reported to me?"
+- Decision: wake on any `done` item to the front desk, and on an `info` item whose first line reports finished work or results (a word list: done, installed, merged, fixed, results, ready for you ...; "under way", "not yet", "in progress" keep it quiet). Why: the goal is not to depend on each team choosing the right kind; game-patches' real headlines all start that way. Rejected: a flag the raiser sets on info items (relies on the team again); waking on every info item (brings back the empty overnight turns task 049 removed).
+- Decision: woken items keep their `info` lane in the panel (news, not something to answer); only the wake key changes.
+- Decision: architect and project manager briefings say to raise `done` for finished work; the front desk briefing is left alone (task 056 uses its last length headroom).

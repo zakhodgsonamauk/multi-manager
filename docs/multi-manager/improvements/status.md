@@ -19,6 +19,8 @@ Sixth goal: roster goal #149 (screen control for any session, only with the user
 
 Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: in-progress. Plan signed off 2026-12-19, item #2649 ("approve").
 
+Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: awaiting sign-off. Task 057 planned.
+
 ## In flight
 - none (056 waits on the plan sign-off)
 
