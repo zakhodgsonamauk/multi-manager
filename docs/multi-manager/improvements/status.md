@@ -28,9 +28,6 @@ Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). St
 ## In flight
 - none
 
-## Queued
-- 059 A fresh restart never stalls (`tasks/059-fresh-restart-never-stalls.md`): plan sign-off asked.
-
 ## Merged
 - 058 Screen yes-check takes any instruction from the user unless it refuses (no, wait, condition, question, busy, "I'll do it"): built on main 2026-12-19. Replay of #2670's real answer on a roster snapshot opened access. Live only after the front desk reconnects its roster connection.
 - 056 Screen-access check accepts a clear go; requests wait 24 hours; answer reply says if access opened: `2c0c64c` (2026-12-19, after send-back round 1; architect added condition words from the outside review). Replayed last night's answers on a roster copy: all four go wordings open, "yes but wait" and the complaint refuse, a 25-hour-late yes refuses.
@@ -50,7 +47,7 @@ Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). St
 - 040 Acceptance criteria + gap check: `ffdda1b` (2026-11-29).
 
 ## Queued (in order)
-- none
+- 059 A fresh restart never stalls (`tasks/059-fresh-restart-never-stalls.md`): plan sign-off asked.
 
 ## Paused / parked
 - none
