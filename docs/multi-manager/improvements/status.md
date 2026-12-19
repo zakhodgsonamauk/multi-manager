@@ -23,9 +23,9 @@ Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports
 
 ## In flight
 - 056 screen yes-check: developer #935 (Haiku), tab mm-multi-manager-improvements-dev-056-screen-yes, branch worktree-mm-multi-manager-improvements-dev-056-screen-yes
-- 057 wake front desk on finished work: developer #936 (Sonnet), tab mm-multi-manager-improvements-dev-057-wake-done, branch worktree-mm-multi-manager-improvements-dev-057-wake-done
 
 ## Merged
+- 057 Wake the front desk on done reports and finished-work notes: `e82d069` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck). Live check on a copy of the roster owed.
 - 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).
 - 054 No stuck alarm while work waits on the user (team-wide waiting, "waiting on you: #N" panel line, one alarm per idle spell): `8c786f5` (2026-11-29, after send-back round 1). Checked 13:31 on a copy of the live roster with the real health code: waiting means no alarm, the control raises one, repeats raise no second alarm, a new question closes the open alarm. The "waiting on you: #N" panel line was not seen live (user in a game).
 - 053 Every user question in the side panel (front desk's own questions in Needs you, rule line in every briefing, info-note warning): `76c26b8` (2026-11-29, first try). Live panel check passed 2026-11-29 13:18: a front-desk test question (#2452) showed in Needs you, was answered from the panel, left the panel and closed in the roster.
