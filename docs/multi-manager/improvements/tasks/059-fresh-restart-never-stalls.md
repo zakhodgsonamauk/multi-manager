@@ -52,3 +52,9 @@ Write criteria 1-6 as failing tests first, then the code, then 7 and 8.
 
 ## Evidence required
 Test summary lines for each command, typecheck and lint output, and the two replay lines from criterion 8.
+
+## Send-back round 1 (2026-12-19)
+1. `src/hooks/stop.ts:19-21`: the early return for a pending restart comes before `writeAction(db, sessionId, 'idle', now)`, so a manager that is idle while it waits keeps a non-idle doing-now newer than its note. `front_desk_digest` then reports `waiting_on: working` and the front desk sends "stop work now" to a session that is already idle. Fix: record `idle` before returning (best effort, as today). Test in `test/stop-hook.test.ts`: with a restart pending and a non-idle action recorded after the note, the Stop hook returns null AND `readAction` then says `idle`; then `front_desk_digest` 12 minutes after the note says `monitor`, not `working`.
+2. `src/monitor/lifecycle.ts` `restartPending`: no time cap. If the restart keeps failing (process not provably its own, kill failed), an idle manager is silenced by the Stop hook and `manager_digest` for ever. Fix: a note older than `REFRESH_REQUEST_TTL_MS` (30 min) no longer counts as pending, so the Stop hook and digest behave as before and the manager goes back to work; `restart_overdue` keeps listing it while it is running with that note (the front desk still sees it). Tests: `restartPending` false at 31 minutes (`test/lifecycle.test.ts`); Stop hook blocks again for a 31-minute-old note (`test/stop-hook.test.ts`).
+3. Design point 5: add one test in `test/lifecycle.test.ts` that a restart whose process cannot be proven its own puts an error naming the session in `report.errors` and leaves the session running and its note in place.
+Update your return report (add a round 1 section), then raise done again.
