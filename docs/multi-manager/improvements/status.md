@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-12-19 16:50
+Updated: 2026-12-19 16:56
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -23,12 +23,13 @@ Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports
 
 Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "Run the AI Vs AI again..."). State: done 2026-12-19. Sign-off #2673 answered: "Oh fuck me it's not that complicated. If I tell you to do something, you do it". Task 058, built by the architect.
 
-Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). State: in-progress. Plan signed off 2026-12-19, item #2739 ("go"). Task 059.
+Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). State: done 2026-12-19 (059 merged `f331ba6`). Plan signed off 2026-12-19, item #2739 ("go"). Task 059.
 
 ## In flight
-- 059 A fresh restart never stalls: developer #962 (Sonnet, 3/5), tab mm-multi-manager-improvements-dev-059-fresh-restart, branch `worktree-mm-multi-manager-improvements-dev-059-fresh-restart`, dispatched 16:49. Send-back round 1 at 16:53.
+- none
 
 ## Merged
+- 059 A fresh restart never stalls: `f331ba6` (2026-12-19, after send-back round 1: idle record while waiting, 30-minute cap, monitor-failure test). Open items no longer block a restart once the note is written; a waiting manager is left alone; a restart late by 10 minutes shows in the front desk digest with the reason. Live only for roster connections and monitor started after the merge.
 - 058 Screen yes-check takes any instruction from the user unless it refuses (no, wait, condition, question, busy, "I'll do it"): built on main 2026-12-19. Replay of #2670's real answer on a roster snapshot opened access. Live only after the front desk reconnects its roster connection.
 - 056 Screen-access check accepts a clear go; requests wait 24 hours; answer reply says if access opened: `2c0c64c` (2026-12-19, after send-back round 1; architect added condition words from the outside review). Replayed last night's answers on a roster copy: all four go wordings open, "yes but wait" and the complaint refuse, a 25-hour-late yes refuses.
 - 057 Wake the front desk on done reports and finished-work notes: `e82d069` + `c73d922` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck; added saved/packaged/confirmed/built after checking the 28 real reports since last night: 13 wake, incl. #2652).
