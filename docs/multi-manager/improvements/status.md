@@ -26,7 +26,7 @@ Ninth goal: roster goal #159 (screen yes-check takes a plain instruction, e.g. "
 Tenth goal: roster goal #169 (a fresh restart of a manager sometimes stalls). State: in-progress. Plan signed off 2026-12-19, item #2739 ("go"). Task 059.
 
 ## In flight
-- 059 A fresh restart never stalls: developer #962 (Sonnet, 3/5), tab mm-multi-manager-improvements-dev-059-fresh-restart, branch `worktree-mm-multi-manager-improvements-dev-059-fresh-restart`, dispatched 16:49.
+- 059 A fresh restart never stalls: developer #962 (Sonnet, 3/5), tab mm-multi-manager-improvements-dev-059-fresh-restart, branch `worktree-mm-multi-manager-improvements-dev-059-fresh-restart`, dispatched 16:49. Send-back round 1 at 16:53.
 
 ## Merged
 - 058 Screen yes-check takes any instruction from the user unless it refuses (no, wait, condition, question, busy, "I'll do it"): built on main 2026-12-19. Replay of #2670's real answer on a roster snapshot opened access. Live only after the front desk reconnects its roster connection.
