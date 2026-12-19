@@ -18,7 +18,7 @@ export function itemCategory(kind: ItemKind): ItemCategory {
   return (ACTION_KINDS as readonly string[]).includes(kind) ? 'action' : 'info';
 }
 
-const FINISHED_WORDS = /\b(?:done|finished|complete|completed|installed|merged|shipped|deployed|fixed|released|results|ready to test|ready for you|passed|failed)\b/;
+const FINISHED_WORDS = /\b(?:done|finished|complete|completed|installed|merged|shipped|deployed|fixed|released|results|ready to test|ready for you|passed|failed|saved|packaged|confirmed|built)\b/;
 const NOT_FINISHED_WORDS = /\b(?:not|no|yet|pending|under way|underway|in progress|will|going to|about to)\b/;
 
 /**

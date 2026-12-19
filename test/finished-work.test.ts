@@ -11,10 +11,15 @@ const WAKES = [
   'Results: 12 of 14 missions passed',
   'Task 038 merged',
   'Ready for you to test: the new menu',
+  'Eurofighter milestone 3 (for WhatsApp): version 3 is saved.',
+  'Eurofighter milestone 5: final SPEAR fix packaged.',
+  'Error-flood fix confirmed on the launch just now',
 ];
 const QUIET = [
   'SPEAR 3: cause found, fix under way (for WhatsApp).',
   'Starting the build now',
+  'Not confirmed yet: waiting for the next launch',
+  'Build not saved yet',
   'Fix not done yet: waiting on the game to close',
   'Not finished: still building',
   'Results pending',
