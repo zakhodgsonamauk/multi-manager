@@ -199,7 +199,7 @@ test('every snake_case tool name in a briefing or command is a real roster tool'
     ...readdirSync(join(root, 'briefings')).map((f) => join(root, 'briefings', f)),
     ...readdirSync(join(root, 'commands')).map((f) => join(root, 'commands', f)),
   ];
-  const notTools = new Set(['claude_session_id', 'to_model', 'watcher_nudge', 'session_id', 'item_ids', 'at_least', 'recommended_action', 'refresh_due', 'sent_back', 'override_item',
+  const notTools = new Set(['claude_session_id', 'to_model', 'watcher_nudge', 'session_id', 'item_ids', 'at_least', 'recommended_action', 'refresh_due', 'waiting_on', 'sent_back', 'override_item',
     // second-opinion tools and their fields (a separate tool connection, not the roster):
     'start_featherweight_review', 'start_panel_review', 'check_investigation', 'check_panel', 'cancel_investigation', 'working_directory']);
   for (const file of files) {
@@ -310,4 +310,12 @@ test('every briefing and command that raises items carries the user-decision rul
 test('057: the architect and project manager briefings tell the team to raise finished work as done', () => {
   const line = 'Finished work or results the user is waiting for: raise `done`, not `info` (a done report to the front desk wakes it at once); keep `info` for progress notes.';
   for (const role of ['architect', 'project-manager']) assert.ok(read(role).includes(line), role);
+});
+
+test('the front desk tick tells the user about each restart_overdue manager and nudges one that is still working', () => {
+  const text = readFileSync(join(import.meta.dirname, '..', 'commands', 'tick.md'), 'utf8').replace(/\r\n/g, '\n');
+  const desk = text.slice(text.indexOf('## Front desk'));
+  assert.match(desk, /restart_overdue/);
+  assert.match(desk, /restart_overdue:[^\n]*one line[^\n]*late[^\n]*waiting_on/);
+  assert.match(desk, /Your fresh restart is waiting for you to go idle: stop work now; anything new waits for your fresh conversation\./);
 });

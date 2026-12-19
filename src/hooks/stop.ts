@@ -1,6 +1,7 @@
 import { openRoster, resolveDbPath, type Env } from '../roster/db.ts';
 import { writeAction } from '../roster/activity-log.ts';
 import { formatItem, markSeen, unseenItemsFor } from '../roster/items.ts';
+import { lifecycleRow, restartPending } from '../monitor/lifecycle.ts';
 import { checkIn, getSession } from '../roster/sessions.ts';
 import { sessionIdFromEnv } from './common.ts';
 
@@ -17,7 +18,10 @@ export function runStopHook(env: Env, now: Date = new Date()): StopOutput | null
   try {
     if (getSession(db, sessionId) === undefined) return null;
     checkIn(db, sessionId, now);
-    const unseen = unseenItemsFor(db, sessionId);
+    // Waiting for its fresh restart: push nothing and mark nothing seen; the fresh conversation gets the items.
+    const session = getSession(db, sessionId);
+    const waiting = session !== undefined && restartPending(lifecycleRow(db, sessionId), session, now.getTime());
+    const unseen = waiting ? [] : unseenItemsFor(db, sessionId);
     if (unseen.length === 0) {
       try {
         writeAction(db, sessionId, 'idle', now);

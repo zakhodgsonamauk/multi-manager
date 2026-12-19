@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { launchDeveloper, stopSession } from '../launch/launcher.ts';
 import { realActivityReaders, type ActivityReaders } from '../monitor/activity.ts';
-import { lifecycleRow, markNoteReady, refreshRequestLive } from '../monitor/lifecycle.ts';
+import { RESTART_OVERDUE_MS, lifecycleRow, markNoteReady, refreshRequestLive, restartPending } from '../monitor/lifecycle.ts';
 import { RESTART_LINE, closeHealthItems, recordNudge, sessionHealth, unresolvedDeaths, type SessionHealth } from '../monitor/health.ts';
+import { readAction } from './activity-log.ts';
 import { assertNotPaused, isPaused } from './pause.ts';
 import { getSessionTask, saveSessionTask } from './session-tasks.ts';
 import { many, one } from './db.ts';
@@ -169,7 +170,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
     'front_desk_digest',
     {
       description:
-        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) action_keys (only what needs action or tells the user news: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items, and done reports or notes that report finished work, marked wakes: true in new_items) and a fingerprint of those keys that stays the same while they do.',
+        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) action_keys (only what needs action or tells the user news: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items, and done reports or notes that report finished work, marked wakes: true in new_items) and restart_overdue (managers whose resume note was written more than 10 minutes ago and are not restarted yet: id, name, minutes, waiting_on paused, working or monitor) and a fingerprint of those keys that stays the same while they do.',
       inputSchema: { since: z.string().optional().describe('ISO time; only items raised after it are listed') },
     },
     ({ since }) =>
@@ -212,6 +213,15 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
             name: h.name,
             message: REFRESH_MESSAGE,
           }));
+        // Managers whose note was written long ago and who still have not been restarted: say why.
+        const restart_overdue = top.flatMap(({ session, health: h }) => {
+          const row = lifecycleRow(db, session.id);
+          if (row?.note_ready_at == null || session.state !== 'running' || t - row.note_ready_at <= RESTART_OVERDUE_MS) return [];
+          const noteAt = row.note_ready_at;
+          const doing = readAction(db, session.id);
+          const waiting_on = isPaused(db, session.project_id) ? 'paused' : doing !== undefined && doing.action !== 'idle' && doing.atMs > noteAt ? 'working' : 'monitor';
+          return [{ id: h.session_id, name: h.name, minutes: Math.floor((t - noteAt) / 60_000), waiting_on, key: `o${session.id}-${noteAt}` }];
+        });
         const rows = many<{ id: number; kind: ItemKind; body: string; project: string | null; raised_by: string | null }>(
           db
             .prepare(
@@ -243,12 +253,13 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         const action_keys = [
           ...act_on.map(actionKey),
           ...refresh_due.map((r) => `r${r.id}`),
+          ...restart_overdue.map((o) => o.key),
           ...new_items.filter((i) => i.category === 'action' || i.wakes === true).map((i) => `n${i.id}`),
         ];
         const fingerprint = actionFingerprint(action_keys);
-        const quiet = act_on.length === 0 && idle_past_limit.length === 0 && refresh_due.length === 0 && new_items.length === 0;
+        const quiet = act_on.length === 0 && idle_past_limit.length === 0 && refresh_due.length === 0 && restart_overdue.length === 0 && new_items.length === 0;
         // Compact on purpose: a quiet answer is about 120 characters.
-        return JSON.stringify({ quiet, paused: isPaused(db), act_on, idle_past_limit, ...(refresh_due.length > 0 ? { refresh_due } : {}), new_items, action_keys, fingerprint });
+        return JSON.stringify({ quiet, paused: isPaused(db), act_on, idle_past_limit, ...(refresh_due.length > 0 ? { refresh_due } : {}), ...(restart_overdue.length > 0 ? { restart_overdue: restart_overdue.map((o) => ({ id: o.id, name: o.name, minutes: o.minutes, waiting_on: o.waiting_on })) } : {}), new_items, action_keys, fingerprint });
       }),
   );
 
@@ -256,7 +267,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
     'manager_digest',
     {
       description:
-        'Architect or project manager only: does anything need you right now? Same compact JSON as front_desk_digest, for your own scope: act_on (architect: your developers; project manager: your architects, as team_health recommends), refresh_due (yourself, when your conversation is big: write your resume note, then call resume_note_written), new_items (live items addressed to you and not marked seen, plus items you only watch raised since the optional ISO time `since`), quiet, paused and a fingerprint that stays the same while nothing changes. The Multi-Manager panel calls this for you and starts a check-in turn only when quiet is false.',
+        'Architect or project manager only: does anything need you right now? Same compact JSON as front_desk_digest, for your own scope: act_on (architect: your developers; project manager: your architects, as team_health recommends), refresh_due (yourself, when your conversation is big: write your resume note, then call resume_note_written), new_items (live items addressed to you and not marked seen, plus items you only watch raised since the optional ISO time `since`), quiet, paused and a fingerprint that stays the same while nothing changes. The Multi-Manager panel calls this for you and starts a check-in turn only when quiet is false. While you wait for your fresh restart (note written) it answers only quiet true and restart_pending true.',
       inputSchema: { since: z.string().optional().describe('ISO time; items you only watch are listed only if raised after it') },
     },
     ({ since }) =>
@@ -270,6 +281,8 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
           if (!Number.isFinite(parsed)) throw new Error(`since must be an ISO time, got "${since}"`);
           sinceIso = new Date(parsed).toISOString();
         }
+        // Note written, restart pending: leave the manager alone. Its fresh conversation gets everything.
+        if (restartPending(lifecycleRow(db, caller.id), caller, t)) return JSON.stringify({ quiet: true, restart_pending: true, paused: isPaused(db, caller.project_id) });
         const childRole = caller.role === 'architect' ? 'developer' : 'architect';
         const act_on = scope((s) => s.role === childRole && s.parent_id === caller.id)
           .map((s) => sessionHealth(db, s, readers, t))
@@ -323,7 +336,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
         const caller = me(ctx);
         if (caller.role !== 'architect' && caller.role !== 'project-manager') throw new Error('Only architects and project managers can call resume_note_written');
         if (!markNoteReady(db, caller.id, now())) throw new Error('No refresh was requested for you. Carry on with your work.');
-        return 'Noted. Stop now: you will be restarted fresh from your notes in a minute or two.';
+        return "Noted. Stop now: you will be restarted fresh from your notes in a minute or two. If anything wakes you before the restart (a message or a new item), do not start work on it: it waits for your fresh conversation. Say 'restart pending' and stop.";
       }),
   );
 

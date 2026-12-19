@@ -10,6 +10,7 @@ import {
   sessionEnv,
   FRESH_AFTER_IDLE_STOP,
   FRESH_AFTER_REFRESH,
+  freshStartPrompt,
   restartPrompt,
   modelChangePrompt,
   sessionName,
@@ -189,6 +190,14 @@ test('a deliberate fresh start tells the session to resume from its notes and no
     }
   }
   assert.match(restartPrompt('alpha', 'main', 'a crash', false), /WAIT for the user/);
+});
+
+test('the fresh-start prompt no longer mentions a timer and says to act on open done reports', () => {
+  for (const role of ['architect', 'project-manager'] as const) {
+    const prompt = freshStartPrompt('alpha', 'main', FRESH_AFTER_REFRESH, role);
+    assert.doesNotMatch(prompt, /timer|Re-arm/i);
+    assert.match(prompt, /act on every open item addressed to you, done reports included \(review and merge them\)/);
+  }
 });
 
 test('architects and project managers get the automatic-summary window, developers do not', () => {

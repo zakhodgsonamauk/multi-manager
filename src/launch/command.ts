@@ -194,7 +194,7 @@ export function freshStartPrompt(project: string, workstream: string, reason: st
     `You were started with a fresh conversation because ${reason}. You remember nothing of earlier work, but your notes are complete.`,
     'Resume from your own notes: read status.md and progress.md (the project notes named in your briefing) and do not redo anything they record as done.',
     role === 'project-manager' ? 'Then check_in, list_items, team_health and list_sessions.' : 'Then check_in, list_items, and get_goal for your goal.',
-    'Re-arm your timer if progress.md shows it has expired, carry on from where the notes stop, and answer any item addressed to you. Your developers kept running; do not relaunch them.',
+    'Then act on every open item addressed to you, done reports included (review and merge them), and carry on from where the notes stop. Your developers kept running; do not relaunch them.',
   ].join(' ');
 }
 

@@ -18,7 +18,8 @@ interface Digest {
   paused: boolean;
   act_on: { id: number; action: string }[];
   refresh_due?: { id: number; message: string }[];
-  new_items: { id: number; kind: string; body: string }[];
+  restart_pending?: boolean;
+  new_items?: { id: number; kind: string; body: string }[];
   action_keys: string[];
   fingerprint: string;
 }
@@ -77,7 +78,7 @@ test('an architect digest is not quiet for an item addressed to it, and quiet ag
   const { db, arch, dev, call } = setup(t);
   const item = raiseItem(db, { kind: 'done', body: 'finished', raisedBy: dev.id, addressedTo: arch.id }, new Date(NOW - MIN));
   const first = (await call(arch)).digest;
-  assert.deepEqual(first.new_items.map((i) => i.id), [item.id]);
+  assert.deepEqual(first.new_items!.map((i) => i.id), [item.id]);
   assert.equal(first.quiet, false);
   markSeen(db, [item.id]);
   assert.equal((await call(arch)).digest.quiet, true);
@@ -109,7 +110,7 @@ test('a project manager is told about an item it only watches, once, by `since`'
   assert.equal(item.addressed_to, desk.id);
   assert.equal(item.watched_by, pm.id);
   const first = (await call(pm)).digest;
-  assert.deepEqual(first.new_items.map((i) => i.id), [item.id]);
+  assert.deepEqual(first.new_items!.map((i) => i.id), [item.id]);
   assert.equal(first.quiet, false);
   const later = (await call(pm, { since: new Date(NOW - MIN).toISOString() })).digest;
   assert.deepEqual(later.new_items, []);
@@ -124,6 +125,25 @@ test('a manager asked for its resume note gets its own refresh_due entry', async
   assert.deepEqual(digest.refresh_due?.map((r) => r.id), [arch.id]);
   assert.match(digest.refresh_due?.[0].message ?? '', /resume_note_written/);
   assert.equal(digest.quiet, false);
+});
+
+test('a manager waiting for its restart gets a quiet digest with restart_pending, and no key for a new item', async (t) => {
+  const { db, arch, dev, call } = setup(t);
+  db.exec('CREATE TABLE IF NOT EXISTS manager_lifecycle (session_id INTEGER PRIMARY KEY REFERENCES sessions(id), refresh_requested_at INTEGER, note_ready_at INTEGER, idle_stopped_at INTEGER, idle_stopped_pid INTEGER, refresh_expired_at INTEGER)');
+  db.prepare('INSERT INTO manager_lifecycle (session_id, refresh_requested_at, note_ready_at) VALUES (?, ?, ?)').run(arch.id, NOW - 5 * MIN, NOW - 2 * MIN);
+  const item = raiseItem(db, { kind: 'done', body: 'finished', raisedBy: dev.id, addressedTo: arch.id }, new Date(NOW - MIN));
+  const waiting = (await call(arch)).digest;
+  assert.equal(waiting.quiet, true);
+  assert.equal(waiting.restart_pending, true);
+  assert.equal('new_items' in waiting, false);
+  assert.equal('action_keys' in waiting, false);
+  // after the restart (row cleared) the same item shows as before
+  db.prepare('DELETE FROM manager_lifecycle WHERE session_id = ?').run(arch.id);
+  const after = (await call(arch)).digest;
+  assert.equal(after.quiet, false);
+  assert.equal(after.restart_pending, undefined);
+  assert.deepEqual(after.new_items?.map((i) => i.id), [item.id]);
+  assert.deepEqual(after.action_keys, [`n${item.id}`]);
 });
 
 test('developers and the front desk are refused', async (t) => {

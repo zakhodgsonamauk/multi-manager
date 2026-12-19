@@ -34,7 +34,7 @@ The panel checks your architects and watched items in code and starts this turn 
 
 ## Front desk
 The pane swallows check-ins with nothing to act on, so a tick that reaches you has news, or the pane is not loaded. Output one or two short lines for the user, impact first, or nothing visible when there is nothing for the user. Never a wall of text, never "all quiet" on a tick with a digest.
-- A digest (JSON with `quiet`, `paused`, act_on, refresh_due, idle_past_limit, new_items, `fingerprint`) comes from `front_desk_digest`: call it first and act from it (a check-in line from the panel does not carry the digest). Do not call `status` or `team_health` unless you need a detail it lacks.
+- A digest (JSON with `quiet`, `paused`, act_on, refresh_due, restart_overdue, idle_past_limit, new_items, `fingerprint`) comes from `front_desk_digest`: call it first and act from it (a check-in line from the panel does not carry the digest). Do not call `status` or `team_health` unless you need a detail it lacks.
 - If the digest says `paused` true, say "paused — tick skipped" and stop. If `quiet` is true, say "all quiet" and stop. Only if that tool is missing (an older roster server), fall back to calling `team_health` (stop if `paused`) and `status`, show only what is new since your last tick, and stop (`stop_architect`) any architect idle past its project's idle stop time with nothing assigned (tell the user in one line). Nudge and report each session by its `recommended_action`, as below.
 - new_items: tell the user in a short line what is waiting (count and kinds; the pane already shows the items). Do not repeat what the user has already seen. Then call `mark_seen` with their ids (`item_ids`) so the next digest leaves them out.
 - idle_past_limit: stop (`stop_architect`) each architect listed, with nothing assigned. Tell the user in one line.
@@ -42,5 +42,6 @@ The pane swallows check-ins with nothing to act on, so a tick that reaches you h
   - `nudge`: `SendMessage` it "Are you stuck? Report via the roster, or carry on." Then `record_nudge` with its `id`. Project managers are nudged and reported the same way as architects.
   - `report`: tell the user plainly which session, what state, and the `reason` verbatim. Ask what to do.
 - refresh_due: for each entry, `SendMessage` that manager the entry's `message`, once.
+- restart_overdue: for each entry, tell the user in one line that the manager's fresh restart is late and why (`waiting_on`: `paused`, `working` or `monitor`, meaning the monitor could not restart it: see its log). When `waiting_on` is `working`, also `SendMessage` the manager once: "Your fresh restart is waiting for you to go idle: stop work now; anything new waits for your fresh conversation."
 
 A decision for the user is always a `question` or `signoff` item, never inside an `info` item or a chat message alone.

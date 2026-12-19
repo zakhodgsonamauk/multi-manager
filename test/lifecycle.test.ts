@@ -13,6 +13,7 @@ import {
   lifecycleRow,
   isProcessGone,
   refreshRequestLive,
+  restartPending,
   REFRESH_COOLDOWN_MS,
   runLifecycle,
   type IdleStopInput,
@@ -52,7 +53,13 @@ test('refresh: over the limit but busy, recently active, paused or with a pendin
   assert.equal(decideRefresh({ ...refreshBase, paused: true }), 'none');
   // an answered item it has not read, or a developer report it is reviewing
   assert.equal(decideRefresh({ ...refreshBase, pendingItems: 1 }), 'none');
-  assert.equal(decideRefresh({ ...refreshBase, pendingItems: 1, noteReady: true }), 'none');
+  // once the note is written, pending items no longer block the restart (task 059), but a pause still does
+  assert.equal(decideRefresh({ ...refreshBase, pendingItems: 1, noteReady: true, paused: true, ownQuietMs: 90_000 }), 'none');
+});
+
+test('refresh: a written note restarts even with open items; before the note, pending items still block', () => {
+  assert.equal(decideRefresh({ ...refreshBase, noteRequested: true, noteReady: true, ownQuietMs: 90_000, pendingItems: 3 }), 'restart');
+  assert.equal(decideRefresh({ ...refreshBase, noteReady: false, pendingItems: 1 }), 'none');
 });
 
 test('refresh: over the limit, idle and clean asks for the note, then restarts once it is written', () => {
@@ -187,6 +194,46 @@ test('an idle architect past the limit is asked for its note, says it is ready, 
   assert.ok(!args.includes('--resume'), 'a fresh conversation, not a resume');
   assert.ok(args.some((a) => a.includes('status.md and progress.md') && a.includes(FRESH_AFTER_REFRESH)));
   assert.equal(requireSession(db, session.id).state, 'running');
+});
+
+test('replay of session 939: note written, two open done reports, idle 2 minutes: restarted fresh, reports stay open', async (t) => {
+  const { db, desk, launch, now, readers, set, call } = setup(t, { contextLimitTokens: 100_000 });
+  const { session } = await launchArchitect(launch, { project: 'alpha', parentId: desk.id });
+  set(session.pid, { contextTokens: 150_000, ownQuietMinutes: 10 });
+  assert.equal((await runLifecycle(launch, readers, now)).note_requested.length, 1);
+  const reply = await call('resume_note_written', session.id);
+  assert.match(reply, /restart pending/);
+  const a = raiseItem(db, { kind: 'done', body: 'report 1', raisedBy: desk.id, addressedTo: session.id });
+  const b = raiseItem(db, { kind: 'done', body: 'report 2', raisedBy: desk.id, addressedTo: session.id });
+  set(session.pid, { contextTokens: 150_000, ownQuietMinutes: 2 });
+  const report = await runLifecycle(launch, readers, now);
+  assert.deepEqual(report.refreshed.map((n) => n.session_id), [session.id]);
+  assert.deepEqual(report.errors, []);
+  for (const id of [a.id, b.id]) assert.equal((db.prepare('SELECT state FROM items WHERE id = ?').get(id) as { state: string }).state, 'open');
+});
+
+test('restartPending is true for a running manager with a written note, false without one or when stopped', async (t) => {
+  const { db, desk, launch, now, readers, set, call } = setup(t, { contextLimitTokens: 100_000 });
+  const { session } = await launchArchitect(launch, { project: 'alpha', parentId: desk.id });
+  assert.equal(restartPending(lifecycleRow(db, session.id), requireSession(db, session.id), now.getTime()), false);
+  set(session.pid, { contextTokens: 150_000, ownQuietMinutes: 10 });
+  await runLifecycle(launch, readers, now);
+  assert.equal(restartPending(lifecycleRow(db, session.id), requireSession(db, session.id), now.getTime()), false, 'requested only');
+  await call('resume_note_written', session.id);
+  assert.equal(restartPending(lifecycleRow(db, session.id), requireSession(db, session.id), now.getTime()), true);
+  assert.equal(restartPending(lifecycleRow(db, session.id), { ...requireSession(db, session.id), state: 'stopped' }, now.getTime()), false);
+  assert.equal(restartPending(lifecycleRow(db, session.id), requireSession(db, session.id), now.getTime() + 31 * 60_000), false, 'note older than 30 minutes');
+});
+
+test('restart with a note written: a process not provably its own gives an error naming the session, stays running, keeps its note', async (t) => {
+  const { launch, readers, now, fake, arch, db } = await bigIdleArchitect(t);
+  fake.control.notOurs.add(arch.pid as number);
+  const report = await runLifecycle(launch, readers, now);
+  assert.equal(report.refreshed.length, 0);
+  assert.equal(report.errors.length, 1);
+  assert.match(report.errors[0], new RegExp(`${arch.name}: could not prove`));
+  assert.equal(requireSession(db, arch.id).state, 'running');
+  assert.notEqual(lifecycleRow(db, arch.id)?.note_ready_at, null);
 });
 
 test('a refresh is not started while an answered item is unread, and a stale note is asked for again', async (t) => {

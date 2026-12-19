@@ -3,6 +3,8 @@ import { test, type TestContext } from 'node:test';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ActivityReaders } from '../src/monitor/activity.ts';
 import { createGoal, updateGoal } from '../src/roster/goals.ts';
+import { writeAction } from '../src/roster/activity-log.ts';
+import { startPause } from '../src/roster/pause.ts';
 import { markSeen, raiseItem } from '../src/roster/items.ts';
 import { addProject, addWorkstream, requireWorkstream } from '../src/roster/projects.ts';
 import { registerSession, startFrontDesk } from '../src/roster/sessions.ts';
@@ -21,6 +23,7 @@ interface Digest {
   idle_past_limit: { id: number; idle_minutes: number }[];
   new_items: { id: number; kind: string; category: string; body: string; wakes?: true }[];
   action_keys: string[];
+  restart_overdue?: { id: number; name: string; minutes: number; waiting_on: string }[];
   fingerprint: string;
 }
 
@@ -241,4 +244,53 @@ test('054: a project manager whose architect waits on a sign-off is not in act_o
   const view = JSON.parse(result.content.map((c) => c.text).join(''));
   const pmRow = view.sessions.find((s: { session_id: number }) => s.session_id === pm.id);
   assert.deepEqual([pmRow.state, pmRow.recommended_action, pmRow.waiting_on_user, pmRow.waiting_on_items], ['ok', 'none', true, [signoff.id]]);
+});
+
+function noteWritten(db: ReturnType<typeof setup>['db'], id: number, at: number): void {
+  db.exec('CREATE TABLE IF NOT EXISTS manager_lifecycle (session_id INTEGER PRIMARY KEY REFERENCES sessions(id), refresh_requested_at INTEGER, note_ready_at INTEGER, idle_stopped_at INTEGER, idle_stopped_pid INTEGER, refresh_expired_at INTEGER)');
+  db.prepare('INSERT OR REPLACE INTO manager_lifecycle (session_id, refresh_requested_at, note_ready_at) VALUES (?, ?, ?)').run(id, at - 5 * MIN, at);
+}
+
+test('restart_overdue: a note written 12 minutes ago, still running, is listed with why (monitor)', async (t) => {
+  const { db, arch, call, setStatus } = setup(t);
+  setStatus('idle', 12);
+  noteWritten(db, arch.id, NOW - 12 * MIN);
+  const { digest } = await call();
+  assert.deepEqual(digest.restart_overdue, [{ id: arch.id, name: 'mm-alpha-main', minutes: 12, waiting_on: 'monitor' }]);
+  assert.ok(digest.action_keys.includes(`o${arch.id}-${NOW - 12 * MIN}`));
+  assert.equal(digest.quiet, false);
+});
+
+test('restart_overdue: waiting_on is working when its doing-now is not idle and newer than the note', async (t) => {
+  const { db, arch, call, setStatus } = setup(t);
+  setStatus('busy', 1);
+  noteWritten(db, arch.id, NOW - 12 * MIN);
+  writeAction(db, arch.id, 'editing src/a.ts', new Date(NOW - 2 * MIN));
+  assert.equal((await call()).digest.restart_overdue?.[0].waiting_on, 'working');
+  writeAction(db, arch.id, 'idle', new Date(NOW - 2 * MIN));
+  assert.equal((await call()).digest.restart_overdue?.[0].waiting_on, 'monitor');
+  writeAction(db, arch.id, 'editing src/a.ts', new Date(NOW - 20 * MIN));
+  assert.equal((await call()).digest.restart_overdue?.[0].waiting_on, 'monitor', 'older than the note');
+});
+
+test('restart_overdue: waiting_on is paused when its project is paused', async (t) => {
+  const { db, arch, project, call, setStatus } = setup(t);
+  setStatus('idle', 12);
+  noteWritten(db, arch.id, NOW - 12 * MIN);
+  startPause(db, { projectId: project.id }, new Date(NOW - 11 * MIN));
+  assert.equal((await call()).digest.restart_overdue?.[0].waiting_on, 'paused');
+});
+
+test('restart_overdue: not listed at 8 minutes; key repeats for one note and changes for a new one', async (t) => {
+  const { db, arch, call, setStatus } = setup(t);
+  setStatus('idle', 12);
+  noteWritten(db, arch.id, NOW - 8 * MIN);
+  assert.equal((await call()).digest.restart_overdue, undefined);
+  noteWritten(db, arch.id, NOW - 12 * MIN);
+  const a = (await call()).digest;
+  assert.deepEqual((await call()).digest.action_keys, a.action_keys);
+  noteWritten(db, arch.id, NOW - 15 * MIN);
+  const c = (await call()).digest;
+  assert.notDeepEqual(c.action_keys, a.action_keys);
+  assert.notEqual(c.fingerprint, a.fingerprint);
 });

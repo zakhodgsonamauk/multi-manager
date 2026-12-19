@@ -27,6 +27,8 @@ export const RESTART_QUIET_MS = 60_000;
 export const REFRESH_REQUEST_TTL_MS = 30 * 60_000;
 /** A note older than this, with the session active since, is stale: ask again. */
 export const NOTE_STALE_MS = 3 * 60_000;
+/** A note written this long ago with no restart yet is reported to the front desk as a late restart. */
+export const RESTART_OVERDUE_MS = 10 * 60_000;
 /** After a request expired unanswered, nobody asks again for this long (the digest stays quiet meanwhile). */
 export const REFRESH_COOLDOWN_MS = 2 * 60 * 60_000;
 
@@ -121,11 +123,25 @@ export interface RefreshInput {
   paused: boolean;
 }
 
-/** Pure. Below the limit, busy, paused or with something pending: never. Otherwise ask for the note, then restart. */
+/**
+ * The manager has written its resume note and is waiting to be restarted: leave it alone (the Stop hook pushes
+ * nothing, the digest stays quiet), for at most REFRESH_REQUEST_TTL_MS after the note. Staleness is not checked here: runLifecycle clears the row when the manager
+ * works on past its note, and from then on this is false.
+ */
+export function restartPending(row: LifecycleRow | undefined, session: Pick<Session, 'state'>, nowMs: number): boolean {
+  // A note older than the request TTL no longer counts: if the restart keeps failing, the manager must not stay silenced.
+  return row?.note_ready_at != null && session.state === 'running' && nowMs - row.note_ready_at <= REFRESH_REQUEST_TTL_MS;
+}
+
+/**
+ * Pure. Below the limit, busy or paused: never. Pending items block only the request for the note: once the note is
+ * written the fresh conversation starts with list_items, so nothing is lost. Otherwise ask for the note, then restart.
+ */
 export function decideRefresh(input: RefreshInput): RefreshDecision {
   if (input.paused || input.contextTokens === null || input.contextTokens <= input.limitTokens) return 'none';
-  if (input.status !== 'idle' || input.pendingItems > 0) return 'none';
+  if (input.status !== 'idle') return 'none';
   if (input.noteReady) return input.ownQuietMs >= RESTART_QUIET_MS ? 'restart' : 'none';
+  if (input.pendingItems > 0) return 'none';
   if (input.noteRequested) return 'none';
   return input.ownQuietMs >= NOTE_QUIET_MS ? 'request-note' : 'none';
 }
