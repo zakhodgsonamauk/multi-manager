@@ -1,7 +1,7 @@
 # Status
 
 Live handover for workstream `improvements`. A fresh architect resumes from this file and `progress.md`.
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Current goal
 Roster goal #136: build five approved suggestions from `docs/multi-manager/research/findings.md` section 2 (#1, #2, #3, #4, #6). State: done (2026-11-29).
@@ -17,8 +17,10 @@ Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user
 
 Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress (built, installed; live panel check owed). Plan signed off 2026-12-18, item #2508 ("approve").
 
+Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: awaiting sign-off. Task 056 planned.
+
 ## In flight
-- none
+- none (056 waits on the plan sign-off)
 
 ## Merged
 - 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).
