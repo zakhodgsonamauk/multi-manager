@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { iso, many, one, tx } from './db.ts';
-import { resolveGrantForItem } from './screen-grants.ts';
+import { resolveGrantForItem, type ScreenResult } from './screen-grants.ts';
 import { frontDesk, getSession, requireSession } from './sessions.ts';
 
 export const ITEM_KINDS = ['signoff', 'question', 'blocked', 'done', 'info'] as const;
@@ -188,16 +188,30 @@ export function requireItem(db: DatabaseSync, id: number): Item {
   return item;
 }
 
-/** Stores the user's answer exactly as given (no trimming) and hands the item back to its raiser, unseen. */
-export function answerItem(db: DatabaseSync, id: number, answer: string, now: Date = new Date(), answeredBy: { role: string } | null = null): Item {
+/**
+ * Stores the user's answer exactly as given (no trimming) and hands the item back to its raiser, unseen. When the
+ * answerer is the front desk and the item is a screen-control request, also returns what that answer did (`screen`).
+ */
+export function answerItemWithScreen(
+  db: DatabaseSync,
+  id: number,
+  answer: string,
+  now: Date = new Date(),
+  answeredBy: { role: string } | null = null,
+): { item: Item; screen?: ScreenResult } {
   const item = requireItem(db, id);
   if (item.state !== 'open') throw new Error(`Item #${id} is ${item.state}, not open`);
   db.prepare(
     `UPDATE items SET state = 'answered', answer = ?, answered_at = ?, updated_at = ?, addressed_to = ?, seen = 0 WHERE id = ?`,
   ).run(answer, iso(now), iso(now), item.raised_by ?? item.addressed_to, id);
   // Only the front desk carries the user's words: any other answerer leaves a screen-control request pending.
-  if (answeredBy?.role === 'front-desk') resolveGrantForItem(db, id, answer, now);
-  return requireItem(db, id);
+  const screen = answeredBy?.role === 'front-desk' ? resolveGrantForItem(db, id, answer, now) : undefined;
+  return { item: requireItem(db, id), ...(screen === undefined ? {} : { screen }) };
+}
+
+/** Stores the user's answer exactly as given and returns the item (see answerItemWithScreen for the screen result). */
+export function answerItem(db: DatabaseSync, id: number, answer: string, now: Date = new Date(), answeredBy: { role: string } | null = null): Item {
+  return answerItemWithScreen(db, id, answer, now, answeredBy).item;
 }
 
 export interface AnswerReply {

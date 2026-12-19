@@ -76,8 +76,11 @@ export type RosterResources = {
 
 export type RosterNudge = { to: string | null; message: string }
 
+/** What a screen-control request did with the answer: access on until HH:MM, or not opened and why. */
+export type RosterScreenReply = { state: 'active'; until: string } | { state: 'refused'; why: string }
+
 /** What answer_item hands back: a nudge to deliver, or null with a note when the raiser has stopped. */
-export type RosterAnswerReply = { nudge: RosterNudge | null; watcher_nudge?: RosterNudge | null; note?: string }
+export type RosterAnswerReply ={ nudge: RosterNudge | null; watcher_nudge?: RosterNudge | null; note?: string; screen?: RosterScreenReply }
 
 /**
  * The text of an MCP result, parsed as the roster's JSON. A tool error throws with the roster's words. An answer

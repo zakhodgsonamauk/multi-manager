@@ -5,6 +5,15 @@ import type { Session } from './sessions.ts';
 /** A yes covers one session for this long. */
 export const GRANT_HOURS = 2;
 const GRANT_MS = GRANT_HOURS * 3_600_000;
+/** A request waits this long for an answer (or until its asking session stops). */
+export const REQUEST_HOURS = 24;
+const REQUEST_MS = REQUEST_HOURS * 3_600_000;
+
+/** Local clock time, HH:MM. */
+export const HH_MM = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** What the answer did to the request: access opened until HH:MM, or refused and why. */
+export type ScreenResult = { state: 'active'; until: string } | { state: 'refused'; why: string };
 
 export type GrantState = 'pending' | 'active' | 'refused' | 'revoked' | 'expired';
 
@@ -28,13 +37,58 @@ export interface ActiveGrant extends ScreenGrant {
   session_name: string;
 }
 
-const YES_WORDS = new Set(['y', 'yes', 'ok', 'okay', 'approve', 'approved', 'allow']);
+/** Words that refuse a go wherever they appear (after "stop asking" is removed). */
+const HOLD_WORDS = new Set([
+  'no', 'nope', 'nah', 'not', "don't", 'dont', 'never', 'wait', 'hold', 'later', 'stop', 'cancel', 'deny', 'denied', 'refuse', 'refused',
+  'but', 'until', 'after', 'unless', 'tomorrow', 'maybe', 'if', 'once', 'when', 'provided', 'only', 'except',
+  "can't", 'cant', 'cannot', "won't", 'wont', "shouldn't", "isn't", 'hang', 'let', 'think', 'yet', 'instead', 'rather', 'first', 'myself',
+  'soon', 'tonight', 'hour', 'hours', 'minute', 'minutes', 'why', 'what', 'who', 'how',
+  'before', 'subject', 'should', 'without', 'nothing', 'barring', 'condition', 'long',
+]);
+/** Words that open a go when they are the first word of the first clause. */
+const GO_WORDS = new Set(['yes', 'yep', 'yeah', 'yup', 'ok', 'okay', 'sure', 'approve', 'approved', 'allow', 'allowed', 'proceed']);
 
-/** The yes rule: trim, lower-case, drop trailing . or !; a whole-answer yes word, or "yes" as the first word. */
-export function isYes(answer: string): boolean {
-  const a = answer.trim().toLowerCase().replace(/[.!]+$/, '');
-  if (YES_WORDS.has(a)) return true;
-  return /^yes(?:[\s,]|$)/.test(a);
+/** Lower-case, straight quotes, single spaces. */
+function normalise(answer: string): string {
+  return answer
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\uff1f/g, '?')
+    .replace(/\s+/g, ' ');
+}
+
+/** True when the first clause of the answer opens with a go in everyday words. */
+function startsWithGo(w: string[]): boolean {
+  const [a, b, c] = w;
+  if (a === undefined) return false;
+  if (GO_WORDS.has(a)) return true;
+  if (a === 'y') return w.length === 1;
+  if (a === 'do') return b === 'it' || b === 'that' || b === 'this' || (b === 'the' && w.length >= 3);
+  if (a === 'go' || a === 'start') {
+    if (w.length === 1) return true;
+    if (b === 'ahead' || b === 'on' || b === 'now' || b === 'it') return true;
+    if (b === 'for' && c === 'it') return w.length === 3;
+    return b === 'the' && w.length >= 3;
+  }
+  if (a === 'please') return b === 'do' || (b === 'go' && c === 'ahead');
+  return false;
+}
+
+/**
+ * The go rule: a clear go in everyday words opens a request; anything negative, conditional or questioning refuses.
+ * Trim and lower-case; a question mark refuses; "stop asking" is impatience, not a refusal and is dropped; any hold word
+ * refuses; then the first clause must open with a go.
+ */
+export function isGo(answer: string): boolean {
+  if (answer.trim() === '👍') return true;
+  const text = normalise(answer).replace(/stop asking/g, ' ');
+  if (text.includes('?') || text.trim() === '') return false;
+  const words = text.replace(/[.,!;:]/g, ' ').split(' ').filter((w) => w !== '');
+  if (words.some((w) => HOLD_WORDS.has(w))) return false;
+  const firstClause = text.split(/[.,!;:]/)[0] ?? '';
+  return startsWithGo(firstClause.split(' ').filter((w) => w !== ''));
 }
 
 export function getGrant(db: DatabaseSync, id: number): ScreenGrant | undefined {
@@ -45,6 +99,10 @@ export function getGrant(db: DatabaseSync, id: number): ScreenGrant | undefined 
 export function expireGrants(db: DatabaseSync, now: Date): void {
   db.prepare("UPDATE screen_grants SET state = 'expired' WHERE state = 'active' AND expires_at < ?").run(iso(now));
   db.prepare("UPDATE screen_grants SET state = 'refused' WHERE state = 'pending' AND expires_at < ?").run(iso(now));
+  // A request whose asking session has stopped is refused at once, not left to wait out its 24 hours.
+  db.prepare(
+    "UPDATE screen_grants SET state = 'refused' WHERE state = 'pending' AND roster_session_id IN (SELECT id FROM sessions WHERE state <> 'running')",
+  ).run();
 }
 
 export interface AccessQuery {
@@ -100,31 +158,43 @@ export function pendingFor(db: DatabaseSync, rosterSessionId: number, now: Date)
   );
 }
 
-/** Creates a pending grant linked to its question item; it lives (as a request) for 2 hours. */
+/** Creates a pending grant linked to its question item; it waits (as a request) for 24 hours. */
 export function createPending(db: DatabaseSync, session: Session, itemId: number, reason: string, game: boolean, now: Date): ScreenGrant {
   expireGrants(db, now);
   const result = db
     .prepare(
       `INSERT INTO screen_grants (roster_session_id, item_id, state, reason, game, expires_at, created_at) VALUES (?, ?, 'pending', ?, ?, ?, ?)`,
     )
-    .run(session.id, itemId, reason, game ? 1 : 0, iso(new Date(now.getTime() + GRANT_MS)), iso(now));
+    .run(session.id, itemId, reason, game ? 1 : 0, iso(new Date(now.getTime() + REQUEST_MS)), iso(now));
   return getGrant(db, Number(result.lastInsertRowid)) as ScreenGrant;
 }
 
-/** An item was answered: a pending grant linked to it becomes active (a yes, in time) or refused. */
-export function resolveGrantForItem(db: DatabaseSync, itemId: number, answer: string, now: Date): void {
-  const grant = one<ScreenGrant>(db.prepare("SELECT * FROM screen_grants WHERE item_id = ? AND state = 'pending'").get(itemId));
-  if (grant === undefined) return;
-  const fresh = grant.expires_at !== null && grant.expires_at > iso(now);
-  if (!fresh || !isYes(answer)) {
-    db.prepare("UPDATE screen_grants SET state = 'refused' WHERE id = ?").run(grant.id);
-    return;
-  }
-  db.prepare("UPDATE screen_grants SET state = 'active', granted_at = ?, expires_at = ? WHERE id = ?").run(
-    iso(now),
-    iso(new Date(now.getTime() + GRANT_MS)),
-    grant.id,
+/**
+ * An item was answered: a pending grant linked to it becomes active or refused. Reasons, in order: the asking session has
+ * stopped; the request ran out; not a clear go. Returns undefined when the item is no screen request.
+ */
+export function resolveGrantForItem(db: DatabaseSync, itemId: number, answer: string, now: Date): ScreenResult | undefined {
+  const grant = one<ScreenGrant>(
+    db.prepare("SELECT * FROM screen_grants WHERE item_id = ? AND state IN ('pending', 'refused') ORDER BY id DESC LIMIT 1").get(itemId),
   );
+  if (grant === undefined) return undefined;
+  const session = grant.roster_session_id === null ? undefined : one<{ state: string }>(db.prepare('SELECT state FROM sessions WHERE id = ?').get(grant.roster_session_id));
+  const deadline = new Date(grant.expires_at ?? now.toISOString());
+  let why: string | undefined;
+  if (session !== undefined && session.state !== 'running') why = 'the asking session has stopped';
+  else if (grant.expires_at === null || grant.expires_at <= iso(now)) why = `the request ran out at ${HH_MM(deadline)}`;
+  else if (!isGo(answer)) why = 'not a clear go';
+  if (why !== undefined) {
+    db.prepare("UPDATE screen_grants SET state = 'refused' WHERE id = ? AND state = 'pending'").run(grant.id);
+    return { state: 'refused', why };
+  }
+  // Access opens only when this answer itself changes the pending request; a request closed earlier never opens it.
+  const until = new Date(now.getTime() + GRANT_MS);
+  const changed = Number(
+    db.prepare("UPDATE screen_grants SET state = 'active', granted_at = ?, expires_at = ? WHERE id = ? AND state = 'pending'").run(iso(now), iso(until), grant.id).changes,
+  );
+  if (grant.state !== 'pending' || changed !== 1) return { state: 'refused', why: 'the request was already closed' };
+  return { state: 'active', until: HH_MM(until) };
 }
 
 /** The user typed `allow screen control` (game: `... and game`) in a tab: an active grant for that Claude session id. */

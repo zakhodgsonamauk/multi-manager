@@ -21,7 +21,7 @@ import { claim, release } from './claims.ts';
 import type { FrontDeskProbe } from './identity.ts';
 import type { Env } from './db.ts';
 import { GOAL_STATES, createGoal, goalWithPlace, updateGoal } from './goals.ts';
-import { ITEM_KINDS, ITEM_STATES, INFO_DECISION_WARNING, asksUserToDecide, answerItem, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, reportsFinishedWork, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
+import { ITEM_KINDS, ITEM_STATES, INFO_DECISION_WARNING, asksUserToDecide, answerItemWithScreen, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, reportsFinishedWork, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
 import { listModelUsage, recordModelChange } from './model-ledger.ts';
 import { WORK_MODELS } from './models.ts';
 import {
@@ -397,7 +397,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     'answer_item',
     {
       description:
-        'Record the user\'s answer EXACTLY as the user wrote it (verbatim, unedited). The item goes back to whoever raised it. Then SendMessage the returned nudge; if nudge is null (the raiser is stopped, or the front desk raised the item itself and the item is closed at once), send nothing and tell the user the note.',
+        'Record the user\'s answer EXACTLY as the user wrote it (verbatim, unedited). The item goes back to whoever raised it. Then SendMessage the returned nudge; if nudge is null (the raiser is stopped, or the front desk raised the item itself and the item is closed at once), send nothing and tell the user the note. On a screen-control request, tell the user the `screen` result in plain words: on (until the time) or not opened (and why).',
       inputSchema: { item_id: z.number().int().positive(), answer: z.string() },
     },
     (a) =>
@@ -409,11 +409,13 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
         }
         const isScreenRequest = db.prepare('SELECT 1 FROM screen_grants WHERE item_id = ?').get(a.item_id) !== undefined;
         if (isScreenRequest && caller.role !== 'front-desk') throw new Error('Only the front desk answers a screen-control request (it carries the user\'s words).');
-        let item = answerItem(db, a.item_id, a.answer, new Date(), caller);
+        const answered = answerItemWithScreen(db, a.item_id, a.answer, new Date(), caller);
+        let item = answered.item;
+        const screenField = answered.screen === undefined ? {} : { screen: answered.screen };
         // The front desk asked this itself: it already has the answer and nobody else will act, so close it, no nudge to itself.
         if (before.raised_by !== null && before.raised_by === before.addressed_to && getSession(db, before.raised_by)?.role === 'front-desk') {
           item = closeItem(db, item.id);
-          return { item, nudge: null, nudge_skipped: 'own_question', note: 'Answer recorded; the front desk has it.' };
+          return { item, nudge: null, nudge_skipped: 'own_question', note: 'Answer recorded; the front desk has it.', ...screenField };
         }
         const answer = answerReply(db, item);
         const duplicate = answer.nudge !== null && item.raised_by !== null && !firstNudge(ctx, item.raised_by, item.id);
@@ -422,6 +424,7 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
           item,
           ...(duplicate ? { nudge: null, nudge_skipped: 'duplicate' } : answer),
           ...(watcher === undefined ? {} : { watcher_nudge: watcher }),
+          ...screenField,
         };
       }),
   );

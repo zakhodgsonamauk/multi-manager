@@ -5,10 +5,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { LaunchDeps } from '../src/launch/runner.ts';
 import { registerRosterTools, type ToolContext } from '../src/roster/tools.ts';
-import { answerItem, listItems } from '../src/roster/items.ts';
+import { answerItem, answerItemWithScreen, listItems, raiseItem } from '../src/roster/items.ts';
 import { addProject, requireWorkstream } from '../src/roster/projects.ts';
 import { requestScreenAccess } from '../src/roster/screen-request.ts';
-import { activeGrants, hasAccess, isYes, revokeGrant } from '../src/roster/screen-grants.ts';
+import { activeGrants, expireGrants, hasAccess, HH_MM, isGo, revokeGrant, REQUEST_HOURS } from '../src/roster/screen-grants.ts';
 import { registerSession, setSessionState, startFrontDesk } from '../src/roster/sessions.ts';
 import { tempRoster } from './helpers.ts';
 
@@ -25,11 +25,21 @@ function setup(t: TestContext) {
   return { db, desk, arch, other };
 }
 
-test('yes rule table (gap 4)', () => {
-  const yes = ['y', 'yes', 'Yes', ' YES. ', 'ok', 'okay', 'approve', 'approved', 'allow', 'yes please', 'yes, go', 'Yes!', 'yes\tgo'];
-  const no = ['no', 'not now', 'yesterday', 'yes-man', 'maybe', '', 'okay but no', 'y es', 'approval', 'nope', 'yeah'];
-  for (const a of yes) assert.equal(isYes(a), true, `"${a}" is a yes`);
-  for (const a of no) assert.equal(isYes(a), false, `"${a}" is not a yes`);
+test('go rule: every clear go in the Go list is a go (criterion 1)', () => {
+  const go = ['y', 'Y.', 'yes', 'Yes.', 'Yes!', 'YES!!', 'ok', 'okay', 'yes please', 'Yes, do it', 'Yes. Stop asking and do', 'yep', 'yeah', 'sure', 'go', 'go ahead', 'Go on.', 'do it', 'Do it now', 'do the run', 'Do the AI Vs AI run', 'approve', 'approved', 'allow', 'start it', 'please do', '👍', ' YES. ', 'yes\tgo'];
+  for (const a of go) assert.equal(isGo(a), true, `"${a}" is a go`);
+});
+
+test('go rule: every refusal in the Refuse list is refused (criterion 1)', () => {
+  const refuse = [
+    'no', 'No.', 'not yet', 'not now', 'nope', 'yes but wait', 'yes, but not now', 'yes after lunch', 'wait', 'hold on', 'later', 'stop', "don't", 'do not start',
+    'yes?', 'do it?', "Why do you need me to type yes. I'm fucking telling you here", 'maybe', '', 'yesterday', 'yes-man', 'approval', 'go away',
+    'do you want me to', 'okay but no', 'y es', 'yes maybe', 'ok, once the build passes', "yes if it's quick",
+    'ok, before lunch', 'ok before the build finishes', 'yes as long as it is quick', 'approved, subject to review', 'okay, on the condition my build is done', 'yes barring problems', 'allow nothing', 'yes without asking again', 'yes, you should wait',
+    'ok, let me think about it', 'sure, hang on a sec', "yes, you can't", 'yes, I won\'t', "okay, I'll do it myself", 'yes, in an hour',
+    'yes, who is asking', 'yes\uff1f', 'yes, but first', 'yes, instead', 'yes tonight', 'yes soon', 'yes, why', 'yes, what', 'yes, how',
+  ];
+  for (const a of refuse) assert.equal(isGo(a), false, `"${a}" is not a go`);
 });
 
 test('request raises one question to the front desk and a pending grant; the gate still denies (5)', (t) => {
@@ -38,13 +48,22 @@ test('request raises one question to the front desk and a pending grant; the gat
   assert.equal(r.existing, false);
   assert.equal(r.item.kind, 'question');
   assert.equal(r.item.addressed_to, desk.id);
-  assert.match(r.item.body, /^mm-alpha-main \(architect, alpha\/main\) asks to use screen control \(mouse, keyboard, screenshots\) until /);
-  assert.match(r.item.body, /Reason: Click through the settings page\. Answer yes to allow, anything else refuses\.$/);
-  assert.match(r.item.body, /until \d\d:\d\d\. Reason:/);
+  assert.match(r.item.body, /^mm-alpha-main \(architect, alpha\/main\) asks to use screen control \(mouse, keyboard, screenshots\) for 2 hours from your yes\. /);
+  assert.match(r.item.body, /Reason: Click through the settings page\. Answer by \d\d:\d\d (today|tomorrow) \(24 hours\)\. A clear yes or go allows; no, wait, a condition or a question refuses\.$/);
   assert.equal(r.grant.state, 'pending');
   assert.equal(r.grant.item_id, r.item.id);
   assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(1)), false);
   assert.equal(listItems(db, { states: ['open'] }).filter((i) => i.kind === 'question').length, 1);
+});
+
+test('criterion 7: the body names the 24-hour answer deadline and drops the old line', (t) => {
+  const { db, arch } = setup(t);
+  const r = requestScreenAccess(db, arch, { reason: 'Click through the settings page', game: false }, T0);
+  assert.ok(r.item.body.includes('for 2 hours from your yes. Reason: Click through the settings page.'), r.item.body);
+  const deadline = new Date(T0.getTime() + REQUEST_HOURS * 3_600_000);
+  const day = deadline.toDateString() === T0.toDateString() ? 'today' : 'tomorrow';
+  assert.ok(r.item.body.includes(`Answer by ${HH_MM(deadline)} ${day} (24 hours).`), r.item.body);
+  assert.ok(!r.item.body.includes('Answer yes to allow, anything else refuses.'));
 });
 
 test('a game request says so in the question', (t) => {
@@ -124,14 +143,75 @@ test('a game check needs a game grant', (t) => {
   assert.equal(hasAccess(db, { rosterSessionId: arch.id, game: true }, at(2)), false);
 });
 
-test('a request unanswered after 2 hours is refused; a late yes does not grant', (t) => {
+test('a request unanswered for 24 hours is refused; a late yes does not grant', (t) => {
   const { db, desk, arch } = setup(t);
   const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
-  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(130)), false);
-  answerItem(db, a.item.id, 'yes', at(130), desk);
-  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(131)), false);
-  const b = requestScreenAccess(db, arch, { reason: 'again', game: false }, at(140));
+  assert.equal(a.grant.expires_at, new Date(T0.getTime() + REQUEST_HOURS * 3_600_000).toISOString());
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(23 * 60 + 59)), false);
+  const late = answerItemWithScreen(db, a.item.id, 'yes', at(25 * 60), desk);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(25 * 60 + 1)), false);
+  assert.equal(late.screen?.state, 'refused');
+  assert.equal(late.screen?.why, `the request ran out at ${HH_MM(at(24 * 60))}`);
+  const b = requestScreenAccess(db, arch, { reason: 'again', game: false }, at(25 * 60 + 10));
   assert.notEqual(b.item.id, a.item.id);
+});
+
+test('criterion 2: "Yes. Stop asking and do" at 4 h 15 min opens access until 2 hours after the answer', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  const answered = answerItemWithScreen(db, a.item.id, 'Yes. Stop asking and do', at(255), desk);
+  assert.deepEqual(answered.screen, { state: 'active', until: HH_MM(at(255 + 120)) });
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(255 + 119)), true);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(255 + 121)), false);
+});
+
+test('criterion 3: "yes" at 25 h is refused and the reply says the request ran out', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  const r = answerItemWithScreen(db, a.item.id, 'yes', at(25 * 60), desk);
+  assert.equal(r.screen?.state, 'refused');
+  assert.equal(r.screen?.why, `the request ran out at ${HH_MM(at(24 * 60))}`);
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(25 * 60)), false);
+});
+
+test('criterion 4: a request whose session has stopped, answered "yes", is refused with that reason', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  setSessionState(db, arch.id, 'stopped');
+  const r = answerItemWithScreen(db, a.item.id, 'yes', at(5), desk);
+  assert.deepEqual(r.screen, { state: 'refused', why: 'the asking session has stopped' });
+  assert.equal(db.prepare('SELECT state FROM screen_grants WHERE id = ?').get(a.grant.id)?.state, 'refused');
+});
+
+test('criterion 5: "yes but wait" is refused with "not a clear go"', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  const r = answerItemWithScreen(db, a.item.id, 'yes but wait', at(5), desk);
+  assert.deepEqual(r.screen, { state: 'refused', why: 'not a clear go' });
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(6)), false);
+});
+
+test('a plain answer to a non-screen item has no screen field', (t) => {
+  const { db, desk } = setup(t);
+  const note = raiseItem(db, { kind: 'question', body: 'Pick one', raisedBy: desk.id, addressedTo: desk.id }, T0);
+  assert.equal(answerItemWithScreen(db, note.id, 'yes', at(1), desk).screen, undefined);
+});
+
+test('a request whose session stopped is refused by expireGrants at once (send-back 1)', (t) => {
+  const { db, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  setSessionState(db, arch.id, 'stopped');
+  expireGrants(db, at(1));
+  assert.equal(db.prepare('SELECT state FROM screen_grants WHERE id = ?').get(a.grant.id)?.state, 'refused');
+});
+
+test('a request already closed gives no access: a "yes" after refusal says already closed (send-back 2)', (t) => {
+  const { db, desk, arch } = setup(t);
+  const a = requestScreenAccess(db, arch, { reason: 'x', game: false }, T0);
+  db.prepare("UPDATE screen_grants SET state = 'refused' WHERE id = ?").run(a.grant.id);
+  const r = answerItemWithScreen(db, a.item.id, 'yes', at(5), desk);
+  assert.deepEqual(r.screen, { state: 'refused', why: 'the request was already closed' });
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, at(6)), false);
 });
 
 test('active grants list for the panel, expired ones drop out and the next write marks them expired', (t) => {
@@ -195,4 +275,18 @@ test('through the tools: the front desk answering "no" refuses; plain answerItem
   const again = requestScreenAccess(db, arch, { reason: 'y', game: false }, new Date());
   answerItem(db, again.item.id, 'yes');
   assert.equal(hasAccess(db, { rosterSessionId: arch.id }, new Date()), false);
+});
+
+test('through the tools: answer_item reply says whether screen control opened (criterion 6; gap 5 real clock)', async (t) => {
+  const { db, desk, arch, as } = await viaTools(t);
+  const archCall = await as(arch.id, 'architect');
+  const deskCall = await as(desk.id, 'front-desk');
+  const yes = (await archCall('request_screen_access', { reason: 'click around' })).json();
+  const okReply = (await deskCall('answer_item', { item_id: yes.item_id, answer: 'yes' })).json();
+  assert.match(okReply.screen.until, /^\d\d:\d\d$/);
+  assert.deepEqual(okReply.screen, { state: 'active', until: okReply.screen.until });
+  assert.equal(hasAccess(db, { rosterSessionId: arch.id }, new Date()), true);
+  const no = (await archCall('request_screen_access', { reason: 'again' })).json();
+  const noReply = (await deskCall('answer_item', { item_id: no.item_id, answer: 'no' })).json();
+  assert.deepEqual(noReply.screen, { state: 'refused', why: 'not a clear go' });
 });

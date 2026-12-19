@@ -137,6 +137,17 @@ test("every briefing says screen control needs the user's yes and how to ask", (
   }
 });
 
+test('front desk briefing: the go line passes the user\'s words verbatim; the four shared screen lines are unchanged (criterion 8)', () => {
+  const fd = read('front-desk');
+  const goLine = fd.split('\n').find((l) => l.includes('Screen requests: pass'));
+  assert.equal(goLine, "- Screen requests: pass the user's clear go (panel, chat or WhatsApp, any wording) to `answer_item` verbatim; never ask them to retype yes, never answer one without their words.");
+  assert.ok(fd.length < 9900, `front-desk.md is ${fd.length} characters`);
+  const shared = "- Screen control needs the user's yes: ask with `request_screen_access`, stating what you will do on screen and whether you will start a game. Never start a game without that yes.";
+  for (const role of ['architect', 'developer', 'front-desk', 'project-manager']) {
+    assert.ok(read(role).split('\n').includes(shared), `${role}.md shared screen line changed`);
+  }
+});
+
 test('pm-intake decides the code search switch when a project gets its first workstream, default off', () => {
   const text = readFileSync(join(import.meta.dirname, '..', 'commands', 'pm-intake.md'), 'utf8');
   assert.match(text, /first workstream/);

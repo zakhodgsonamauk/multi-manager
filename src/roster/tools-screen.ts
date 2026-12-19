@@ -22,7 +22,7 @@ export function registerScreenTools(server: McpServer, ctx: ToolContext): void {
     'request_screen_access',
     {
       description:
-        "Ask the user for screen control (mouse, keyboard, screenshots, app launch on the PC) for 2 hours. Raises a question to the front desk; the answer 'yes' turns it on for this session only. Say in `reason` what you will do on screen, and set game: true if you will start or play a game (a game start needs its own yes; never start a game without it). Until it is answered every screen-control call is refused. Returns the item id; the front desk's pane picks it up, so send no message. Check roster item #N later to see the answer.",
+        "Ask the user for screen control (mouse, keyboard, screenshots, app launch on the PC). Raises a question to the front desk. The request waits 24 hours; a clear go from the user opens it for this session only, for 2 hours. Say in `reason` what you will do on screen, and set game: true if you will start or play a game (a game start needs its own yes; never start a game without it). Until it is answered every screen-control call is refused. Returns the item id; the front desk's pane picks it up, so send no message. Check roster item #N later to see the answer.",
       inputSchema: { reason: z.string().min(1).describe('What you will do on screen'), game: z.boolean().optional().describe('True if you will start or play a game') },
     },
     (a) =>

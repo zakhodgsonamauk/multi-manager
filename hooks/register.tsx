@@ -321,6 +321,8 @@ const answer = async ($: Engine, itemId: number, text: string): Promise<void> =>
     const result = (await roster($, 'answer_item', { item_id: itemId, answer: text })) as RosterAnswerReply
     drafts.delete(itemId)
     await recordAction($, itemId, text)
+    // A screen-control request says plainly whether access opened.
+    if (result.screen !== undefined) $.ui.toast(result.screen.state === 'active' ? `Screen control on until ${result.screen.until}.` : `Screen control not opened: ${result.screen.why}.`)
     // A project manager that watches the item gets its own nudge: deliver it the way the raiser's is.
     const nudges = [result.nudge, result.watcher_nudge ?? null].filter((n): n is RosterNudge => n !== null)
     // The raiser has stopped: the answer is on record, but there is nobody to nudge and nothing to queue.
