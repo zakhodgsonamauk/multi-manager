@@ -22,7 +22,7 @@ Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requ
 Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: in-progress. Plan signed off 2026-12-19, item #2653 ("approve").
 
 ## In flight
-- 056 screen yes-check: developer #935 (Haiku), tab mm-multi-manager-improvements-dev-056-screen-yes, branch worktree-mm-multi-manager-improvements-dev-056-screen-yes
+- 056 screen yes-check (send-back round 1): developer #935 (Haiku), tab mm-multi-manager-improvements-dev-056-screen-yes, branch worktree-mm-multi-manager-improvements-dev-056-screen-yes
 
 ## Merged
 - 057 Wake the front desk on done reports and finished-work notes: `e82d069` (2026-12-19, first try; architect moved one test out of test/ to fix the typecheck). Live check on a copy of the roster owed.
