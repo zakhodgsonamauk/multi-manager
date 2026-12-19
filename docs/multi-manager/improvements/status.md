@@ -22,7 +22,8 @@ Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requ
 Eighth goal: roster goal #157 (wake the front desk on done/finished-work reports). State: in-progress. Plan signed off 2026-12-19, item #2653 ("approve").
 
 ## In flight
-- none (056 waits on the plan sign-off)
+- 056 screen yes-check: developer #935 (Haiku), tab mm-multi-manager-improvements-dev-056-screen-yes, branch worktree-mm-multi-manager-improvements-dev-056-screen-yes
+- 057 wake front desk on finished work: developer #936 (Sonnet), tab mm-multi-manager-improvements-dev-057-wake-done, branch worktree-mm-multi-manager-improvements-dev-057-wake-done
 
 ## Merged
 - 055 Screen control for any session, only with the user's yes: `5c97816` (2026-12-18, after send-back round 1: self-grant through answer_item, hook crash, phrase route in MM sessions, stop pid check). Installed for real 10:32 (backups `*.bak-20261218-103248`), shared copy running on 127.0.0.1:8766 (21 tools with key, refused without). Real hook checks passed. End-to-end yes-in-panel check and panel line wait on the front desk's roster connection restarting (all were started before 10:32).
