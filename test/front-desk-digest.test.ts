@@ -19,7 +19,7 @@ interface Digest {
   paused: boolean;
   act_on: { id: number; action: string }[];
   idle_past_limit: { id: number; idle_minutes: number }[];
-  new_items: { id: number; kind: string; category: string; body: string }[];
+  new_items: { id: number; kind: string; category: string; body: string; wakes?: true }[];
   action_keys: string[];
   fingerprint: string;
 }
@@ -159,7 +159,7 @@ test('the pane lane data (team_health developer_sessions) does not change the fi
   assert.equal((await call()).digest.fingerprint, before);
 });
 
-test('two digests that differ only in info or done items share a fingerprint and action_keys (task 049)', async (t) => {
+test('two digests that differ only in progress notes share a fingerprint and action_keys (task 049, 057)', async (t) => {
   const { db, desk, main, arch, call, setStatus, ctx } = setup(t);
   createGoal(db, { workstreamId: main.id, text: 'in flight' });
   // Dead architect: a report row, which never clears by itself.
@@ -167,7 +167,7 @@ test('two digests that differ only in info or done items share a fingerprint and
   const a = (await call()).digest;
   assert.deepEqual(a.action_keys, [`a${arch.id}:nudge:0`]);
   raiseItem(db, { kind: 'info', body: 'fyi', addressedTo: desk.id }, new Date(NOW - 5 * MIN));
-  raiseItem(db, { kind: 'done', body: 'built', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
+  raiseItem(db, { kind: 'info', body: 'Cause found, fix under way', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
   const b = (await call()).digest;
   assert.equal(b.new_items.length, 2);
   assert.deepEqual(b.action_keys, a.action_keys);
@@ -180,9 +180,48 @@ test('the keys name a new sign-off, question or blocker, a refresh and each nudg
   const { db, desk, call } = setup(t);
   const signoff = raiseItem(db, { kind: 'signoff', body: 'plan', addressedTo: desk.id }, new Date(NOW - 5 * MIN));
   const question = raiseItem(db, { kind: 'question', body: 'q', addressedTo: desk.id }, new Date(NOW - 4 * MIN));
-  raiseItem(db, { kind: 'done', body: 'd', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
+  raiseItem(db, { kind: 'info', body: 'Plan for goal #157', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
   const digest = (await call()).digest;
   assert.deepEqual(digest.action_keys, [`n${signoff.id}`, `n${question.id}`]);
+});
+
+test('057: an unseen done item for the front desk adds an n key and wakes: true; its category stays info', async (t) => {
+  const { db, desk, call } = setup(t);
+  const done = raiseItem(db, { kind: 'done', body: 'built', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
+  const digest = (await call()).digest;
+  assert.deepEqual(digest.action_keys, [`n${done.id}`]);
+  assert.equal(digest.new_items[0]!.wakes, true);
+  assert.equal(digest.new_items[0]!.category, 'info');
+});
+
+test('057: an info item that reports finished work wakes; a progress note does not, but is still listed', async (t) => {
+  const { db, desk, call } = setup(t);
+  const fin = raiseItem(db, { kind: 'info', body: 'Done and installed: X', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
+  const prog = raiseItem(db, { kind: 'info', body: 'Cause found, fix under way', addressedTo: desk.id }, new Date(NOW - 2 * MIN));
+  const digest = (await call()).digest;
+  assert.deepEqual(digest.action_keys, [`n${fin.id}`]);
+  const byId = new Map(digest.new_items.map((i) => [i.id, i]));
+  assert.equal(byId.get(fin.id)!.wakes, true);
+  assert.equal('wakes' in byId.get(prog.id)!, false);
+  assert.equal(digest.quiet, false);
+  const only = setup(t);
+  raiseItem(only.db, { kind: 'info', body: 'Cause found, fix under way', addressedTo: only.desk.id }, new Date(NOW - 2 * MIN));
+  const d2 = (await only.call()).digest;
+  assert.deepEqual(d2.action_keys, []);
+  assert.equal(d2.quiet, false);
+  assert.equal(d2.new_items.length, 1);
+});
+
+test('057: a done item that is marked seen, or addressed to a project manager, adds no key', async (t) => {
+  const { db, desk, project, call } = setup(t);
+  const pmWs = addWorkstream(db, 'alpha', { name: 'pm', branch: 'pm' });
+  const pm = registerSession(db, { role: 'project-manager', parentId: desk.id, projectId: project.id, workstreamId: pmWs.id, name: 'mm-alpha-pm', pid: 300 }, new Date(NOW));
+  const seen = raiseItem(db, { kind: 'done', body: 'built', addressedTo: desk.id }, new Date(NOW - 3 * MIN));
+  markSeen(db, [seen.id]);
+  raiseItem(db, { kind: 'done', body: 'built too', addressedTo: pm.id }, new Date(NOW - 2 * MIN));
+  const digest = (await call()).digest;
+  assert.deepEqual(digest.action_keys, []);
+  assert.equal(digest.new_items.length, 0);
 });
 
 test('054: a project manager whose architect waits on a sign-off is not in act_on and shows waiting_on_items in team_health', async (t) => {

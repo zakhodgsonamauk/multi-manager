@@ -9,7 +9,7 @@ import { RESTART_LINE, closeHealthItems, recordNudge, sessionHealth, unresolvedD
 import { assertNotPaused, isPaused } from './pause.ts';
 import { getSessionTask, saveSessionTask } from './session-tasks.ts';
 import { many, one } from './db.ts';
-import { getItem, itemCategory, type ItemKind } from './items.ts';
+import { getItem, itemCategory, wakesFrontDesk, type ItemKind } from './items.ts';
 import { GUIDANCE_INSTRUCTION, OUTCOMES, countFailures, ensureQualityTable, isOverrideUsed, namesTask, readTranscriptCost, recordOutcome, taskKeyFor, type OutcomeResult, type TranscriptCost } from './quality.ts';
 import { requireSession, type Session } from './sessions.ts';
 import { currentIdentity, type ToolContext } from './tools.ts';
@@ -169,7 +169,7 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
     'front_desk_digest',
     {
       description:
-        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) action_keys (only what needs action: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items) and a fingerprint of those keys that stays the same while they do.',
+        'Front desk only: does anything need you right now? Compact JSON: quiet (true when nothing below is non-empty), paused, act_on (sessions team_health recommends acting on), idle_past_limit (architects idle past the idle_stop_minutes of their project with no live goal), refresh_due (managers with a conversation past their limit: SendMessage each its `message` once, then leave it to restart itself), new_items (open items for the front desk that are not marked seen yet, raised since the optional ISO time `since`; items already marked seen are left out) action_keys (only what needs action or tells the user news: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items, and done reports or notes that report finished work, marked wakes: true in new_items) and a fingerprint of those keys that stays the same while they do.',
       inputSchema: { since: z.string().optional().describe('ISO time; only items raised after it are listed') },
     },
     ({ since }) =>
@@ -233,14 +233,17 @@ export function registerHealthTools(server: McpServer, ctx: ToolContext, options
           project: r.project,
           raised_by: r.raised_by,
           body: r.body.length > 200 ? `${r.body.slice(0, 199)}…` : r.body,
+          // Finished work or results (a done report, or a note whose headline says so): the user is waiting to hear it.
+          ...(wakesFrontDesk(r.kind, r.body) ? { wakes: true as const } : {}),
         }));
-        // What needs action: sessions to nudge, restart or report, a refresh, and new sign-off, question and blocked items.
-        // Info and done items, nudge counts and idle architects are news for the pane's Updates line, not a reason for a
-        // turn: the overnight empty turns came from those (and from sessions flapping in and out of act_on) changing the old hash.
+        // What starts a turn: sessions to nudge, restart or report, a refresh, new sign-off, question and blocked items, and
+        // finished-work reports (done items, notes that report results). Progress notes, nudge counts and idle architects are
+        // news for the pane's Updates line, not a reason for a turn: the overnight empty turns came from those (and from
+        // sessions flapping in and out of act_on) changing the old hash.
         const action_keys = [
           ...act_on.map(actionKey),
           ...refresh_due.map((r) => `r${r.id}`),
-          ...new_items.filter((i) => i.category === 'action').map((i) => `n${i.id}`),
+          ...new_items.filter((i) => i.category === 'action' || i.wakes === true).map((i) => `n${i.id}`),
         ];
         const fingerprint = actionFingerprint(action_keys);
         const quiet = act_on.length === 0 && idle_past_limit.length === 0 && refresh_due.length === 0 && new_items.length === 0;

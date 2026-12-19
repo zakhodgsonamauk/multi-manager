@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PaneItem } from '../types'
-import { waitingText, architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine, readScreenControl, screenControlLine } from '../hooks/roster-view.ts'
+import { waitingText, architectLine, goalLine, idleLine, isGoalRunning, isProjectFolded, isProjectIdle, lineBudget, OLD_ROSTER_NOTE, projectLine, readHidden, runningCount, modelRow, modelsLine, readModels, bandLine, buildView, checkInText, decideTick, earlyPeekDecision, isPanelTick, infoLine, isScheduledTick, workLine, lastCheckText, paneNotesText, pruneAnswered, readDigest, recentLine, readScreenControl, screenControlLine } from '../hooks/roster-view.ts'
 
 const NOW = Date.parse('2026-10-21T10:00:00.000Z')
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
@@ -455,4 +455,22 @@ test('screen control: grants show as "Screen control: <name> until HH:MM"; none 
   expect(view.screenControl[0]?.grantId).toBe(7)
   expect(buildView({ status: status([]) }, NOW).screenControl).toEqual([])
   expect(readScreenControl(undefined)).toEqual([])
+})
+
+test('057: the early peek passes the n key of a woken done item, and only n keys', () => {
+  const digest = readDigest({
+    quiet: false,
+    paused: false,
+    fingerprint: 'f',
+    action_keys: ['a9:nudge:2', 'n2652'],
+    new_items: [{ id: 2652, kind: 'done', category: 'info', wakes: true }],
+    act_on: [],
+  })!
+  const decision = decideTick(digest, 'a9:nudge:1')
+  expect(earlyPeekDecision(decision, 'a9:nudge:1')).toEqual({ action: 'pass-with-digest', fingerprint: 'a9:nudge:1|n2652', fresh: ['n2652'] })
+  // Only a session rung: silent.
+  expect(earlyPeekDecision(decideTick({ ...digest, actionKeys: ['a9:nudge:2'] }, 'a9:nudge:1'), 'a9:nudge:1')).toBe(undefined)
+  expect(checkInText(digest, ['n2652'])).toContain('#2652 done report')
+  const note = readDigest({ quiet: false, paused: false, fingerprint: 'f', action_keys: ['n7'], new_items: [{ id: 7, kind: 'info', wakes: true }], act_on: [] })!
+  expect(checkInText(note, ['n7'])).toContain('#7 report')
 })

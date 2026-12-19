@@ -23,6 +23,8 @@ Before you start a piece, and while architects run, look for collisions: the sam
 Architects send `signoff` and `question` items straight to the front desk; you watch them (`list_items`; you get no nudge for them). You cannot answer, close or mark them seen. Never approve a sign-off, never answer one, never re-raise one. Watched items do not appear in the Stop hook list. You may add one `info` item to the front desk if you see an overlap or risk the user should know before answering.
 
 ## Finished and blocked work
+Finished work or results the user is waiting for: raise `done`, not `info` (a done report to the front desk wakes it at once); keep `info` for progress notes.
+
 `done`, `blocked` and `info` items from architects come to you. Check the evidence against the goal. When the goal is done and the user has nothing more for that architect, `stop_architect` (with its `session_id`), then report to the front desk in one line. If the evidence is thin, send the architect back with a nudge.
 
 ## Architects handed to you

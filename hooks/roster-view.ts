@@ -678,7 +678,7 @@ export const timerNotice = (isManager: boolean): string =>
   `The Multi-Manager panel now runs ${isManager ? 'your' : 'the front desk'} check-ins itself. Call CronList and CronDelete the job whose prompt is /multi-manager:tick; do not arm another. Then carry on with this check-in as usual.`
 
 /** What `front_desk_digest` answers (the parts the pane reads). */
-export type RosterDigest = { quiet: boolean; paused: boolean; fingerprint: string; actionKeys?: string[]; newItems?: { id: number; kind: string }[]; actors?: { id: number; name: string; action: string }[] }
+export type RosterDigest = { quiet: boolean; paused: boolean; fingerprint: string; actionKeys?: string[]; newItems?: { id: number; kind: string; wakes?: boolean }[]; actors?: { id: number; name: string; action: string }[] }
 
 /** The digest if it has the expected shape, else undefined (an odd answer lets the tick through). */
 export function readDigest(value: unknown): RosterDigest | undefined {
@@ -688,7 +688,7 @@ export function readDigest(value: unknown): RosterDigest | undefined {
   // action_keys is what newer roster servers add; an older server's digest lacks it and is judged as before.
   const keys = Array.isArray(d.action_keys) && d.action_keys.every(k => typeof k === 'string') ? (d.action_keys as string[]) : undefined
   const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null) : [])
-  const newItems = rows(d.new_items).flatMap(r => (typeof r.id === 'number' && typeof r.kind === 'string' ? [{ id: r.id, kind: r.kind }] : []))
+  const newItems = rows(d.new_items).flatMap(r => (typeof r.id === 'number' && typeof r.kind === 'string' ? [{ id: r.id, kind: r.kind, ...(r.wakes === true ? { wakes: true } : {}) }] : []))
   const actors = rows(d.act_on).flatMap(r =>
     typeof r.id === 'number' && typeof r.name === 'string' && typeof r.action === 'string' ? [{ id: r.id, name: r.name, action: r.action }] : [],
   )
@@ -717,8 +717,9 @@ export function decideTick(digest: RosterDigest | undefined, lastFingerprint: st
   if (digest.quiet) return { action: 'drop', word: 'all quiet', forgetFingerprint: true }
   if (digest.actionKeys !== undefined) {
     // A newer roster server lists only what needs action (new sign-off, question and blocked items, sessions to nudge,
-    // restart or report, a refresh). The remembered text is the keys shown at the last turn: a turn starts only for a key
-    // not in it. Info and done items, nudge counts and sessions that left the list never start one.
+    // restart or report, a refresh, and finished-work reports: done items and notes that report results). The remembered
+    // text is the keys shown at the last turn: a turn starts only for a key not in it. Progress notes, nudge counts and
+    // sessions that left the list never start one.
     const shown = new Set(lastFingerprint === null || lastFingerprint === '' ? [] : lastFingerprint.split('|'))
     const fresh = digest.actionKeys.filter(k => !shown.has(k))
     const keys = digest.actionKeys.join('|')
@@ -727,6 +728,20 @@ export function decideTick(digest: RosterDigest | undefined, lastFingerprint: st
   }
   if (digest.fingerprint === lastFingerprint) return { action: 'drop', word: 'nothing new', forgetFingerprint: false }
   return { action: 'pass-with-digest', fingerprint: digest.fingerprint }
+}
+
+/**
+ * Between check-ins (the 15-second peek) only a new item key ("n<id>": sign-off, question, blocked, finished-work report)
+ * starts a turn. A session's rung (a nudge count rising, restart, report) and a refresh wait for the 10-minute check-in:
+ * peeking every 15 s would burn the whole nudge ladder in seconds. The other keys stay unshown, so that check-in still
+ * acts on them. Returns undefined when the peek stays silent.
+ */
+export function earlyPeekDecision(decision: TickDecision, previousFingerprint: string | null): TickDecision | undefined {
+  if (decision.action !== 'pass-with-digest' || decision.fresh === undefined) return undefined
+  const items = decision.fresh.filter(k => /^n[0-9]+$/.test(k))
+  if (items.length === 0) return undefined
+  const shown = previousFingerprint === null || previousFingerprint === '' ? [] : previousFingerprint.split('|')
+  return { action: 'pass-with-digest', fingerprint: [...shown, ...items].join('|'), fresh: items }
 }
 
 /**
@@ -739,8 +754,10 @@ export function checkInText(digest: RosterDigest | undefined, fresh: readonly st
   const items = fresh.flatMap(k => {
     const id = /^n(\d+)$/.exec(k)?.[1]
     if (id === undefined) return []
-    const kind = digest.newItems?.find(i => i.id === Number(id))?.kind
-    return [`#${id}${kind === undefined ? '' : ` ${kindWord(kind)}`}`]
+    const item = digest.newItems?.find(i => i.id === Number(id))
+    // A woken note reads "report" (the plain word for it is "note", which sounds like nothing to do).
+    const word = item === undefined ? undefined : item.kind === 'info' && item.wakes === true ? 'report' : kindWord(item.kind)
+    return [`#${id}${word === undefined ? '' : ` ${word}`}`]
   })
   const shownItems = items.length > 4 ? [...items.slice(0, 4), `+${items.length - 4} more`] : items
   const parts: string[] = []

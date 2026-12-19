@@ -295,3 +295,8 @@ test('every briefing and command that raises items carries the user-decision rul
   assert.ok(desk.includes('answer_item` with their words verbatim'), 'answer_item with their words verbatim');
   assert.ok(desk.indexOf('raise_item` kind `question') < desk.indexOf('then ask in chat'));
 });
+
+test('057: the architect and project manager briefings tell the team to raise finished work as done', () => {
+  const line = 'Finished work or results the user is waiting for: raise `done`, not `info` (a done report to the front desk wakes it at once); keep `info` for progress notes.';
+  for (const role of ['architect', 'project-manager']) assert.ok(read(role).includes(line), role);
+});

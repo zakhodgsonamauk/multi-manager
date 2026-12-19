@@ -1385,7 +1385,7 @@ test('a check-in turn is one short line naming what is new: no tick command text
   expect(fake.roster.prompts).toHaveLength(1)
 })
 
-test('info and done items, nudge-count changes and sessions leaving the list start no turn; the Updates line is the pane', async ($, on) => {
+test('progress notes, nudge-count changes and sessions leaving the list start no turn; the Updates line is the pane', async ($, on) => {
   const clock = mock.clock(on, { now: Date.parse('2026-10-21T10:05:00.000Z') })
   mock.env(on, {})
   const fake = fakeRoster()
@@ -1395,11 +1395,11 @@ test('info and done items, nudge-count changes and sessions leaving the list sta
   await startFrontDesk($, clock)
   await due(clock)
   expect(fake.roster.prompts).toHaveLength(1) // the first sight of the dead session
-  // Only an info item and a done report arrive, and the nudge count of the same session changes: nothing starts.
+  // Only progress notes arrive, and the nudge count of the same session changes: nothing starts.
   fake.roster.digest = {
     ...ACTION_NEWS,
     act_on: [{ ...stuck, nudges: 3 }],
-    new_items: [{ id: 50, kind: 'info', category: 'info' }, { id: 51, kind: 'done', category: 'info' }],
+    new_items: [{ id: 50, kind: 'info', category: 'info' }, { id: 51, kind: 'info', category: 'info' }],
     action_keys: ['a9:report'],
     fingerprint: 'k1',
   }

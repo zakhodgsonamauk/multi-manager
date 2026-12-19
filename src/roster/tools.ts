@@ -21,7 +21,7 @@ import { claim, release } from './claims.ts';
 import type { FrontDeskProbe } from './identity.ts';
 import type { Env } from './db.ts';
 import { GOAL_STATES, createGoal, goalWithPlace, updateGoal } from './goals.ts';
-import { ITEM_KINDS, ITEM_STATES, INFO_DECISION_WARNING, asksUserToDecide, answerItem, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
+import { ITEM_KINDS, ITEM_STATES, INFO_DECISION_WARNING, asksUserToDecide, answerItem, answerReply, clearItems, closeItem, listItems, markSeen, raiseItem, reportsFinishedWork, requireItem, shouldNudgeWatcher, NudgeLedger } from './items.ts';
 import { listModelUsage, recordModelChange } from './model-ledger.ts';
 import { WORK_MODELS } from './models.ts';
 import {
@@ -357,13 +357,15 @@ export function registerRosterTools(server: McpServer, ctx: ToolContext): void {
     (a) =>
       guard(() => {
         const item = raiseItem(db, { kind: a.kind, body: a.body, goalId: a.goal_id, raisedBy: currentIdentity(ctx).sessionId, addressedTo: a.addressed_to });
-        // A note is collected in the front desk's digest: nobody is pinged for it.
+        // A note is collected in the front desk's digest: nobody is pinged for it. One that reports finished work, for the
+        // front desk, wakes it (its pane starts a check-in), so the raiser is told that instead.
         if (item.kind === 'info') {
+          const wakes = getSession(db, item.addressed_to)?.role === 'front-desk' && reportsFinishedWork(item.body);
           return {
             item,
             nudge: null,
             nudge_skipped: 'collected_in_digest',
-            note: 'Collected in the front desk digest; no message needed.',
+            note: wakes ? 'Finished work: the front desk is woken and tells the user.' : 'Collected in the front desk digest; no message needed.',
             ...(asksUserToDecide(item.body) ? { warning: INFO_DECISION_WARNING } : {}),
           };
         }

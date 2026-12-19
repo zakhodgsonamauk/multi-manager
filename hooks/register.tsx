@@ -18,6 +18,7 @@ import {
   ageText,
   architectLine,
   bandLine,
+  earlyPeekDecision,
   goalLine,
   idleLine,
   isGoalRunning,
@@ -487,14 +488,10 @@ const runCheckIn = async ($: Engine, tool: string, isEarly = false): Promise<boo
     const digest = readDigest(got.digest)
     let decision = decideTick(digest, previous?.fingerprint ?? null)
     if (isEarly) {
-      // Between check-ins only a new item (sign-off, question, blocked: the "n" keys) starts a turn. A session's rung (a nudge
-      // count rising, restart, report) and a refresh wait for the 10-minute check-in: peeking every 15 s would burn the whole
-      // nudge ladder in seconds. The other keys stay unshown, so that check-in still acts on them.
-      if (decision.action !== 'pass-with-digest' || decision.fresh === undefined) return false
-      const items = decision.fresh.filter(k => /^n[0-9]+$/.test(k))
-      if (items.length === 0) return false
-      const shown = previous === null || previous.fingerprint === '' ? [] : previous.fingerprint.split('|')
-      decision = { action: 'pass-with-digest', fingerprint: [...shown, ...items].join('|'), fresh: items }
+      // Between check-ins only a new item key (sign-off, question, blocked, finished-work report) starts a turn.
+      const early = earlyPeekDecision(decision, previous?.fingerprint ?? null)
+      if (early === undefined) return false
+      decision = early
     }
     if (decision.action === 'drop') {
       await noteQuietCheck($, decision, got.asked, previous)

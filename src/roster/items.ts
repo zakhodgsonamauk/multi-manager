@@ -18,6 +18,23 @@ export function itemCategory(kind: ItemKind): ItemCategory {
   return (ACTION_KINDS as readonly string[]).includes(kind) ? 'action' : 'info';
 }
 
+const FINISHED_WORDS = /\b(?:done|finished|complete|completed|installed|merged|shipped|deployed|fixed|released|results|ready to test|ready for you|passed|failed)\b/;
+const NOT_FINISHED_WORDS = /\b(?:not|no|yet|pending|under way|underway|in progress|will|going to|about to)\b/;
+
+/**
+ * True when a note's headline (first line, first 160 characters) reports finished work or results. The headline is cut into
+ * clauses; one clause with a finished word and no not-finished phrase is enough. Later lines are never read.
+ */
+export function reportsFinishedWork(body: string): boolean {
+  const headline = (body.split(/\r?\n/)[0] ?? '').slice(0, 160).toLowerCase();
+  return headline.split(/[.;:,]| - | — /).some((clause) => FINISHED_WORDS.test(clause) && !NOT_FINISHED_WORDS.test(clause));
+}
+
+/** Whether a new item for the front desk starts a check-in turn at once: a done report, or a note that reports finished work. */
+export function wakesFrontDesk(kind: ItemKind, body: string): boolean {
+  return kind === 'done' || (kind === 'info' && reportsFinishedWork(body));
+}
+
 /** An item as `listItems` returns it: the stored row plus its category. */
 export type ItemRow = Item & { category: ItemCategory };
 

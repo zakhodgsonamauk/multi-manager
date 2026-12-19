@@ -121,3 +121,16 @@ test('raise_item info that asks the user to decide is saved with a warning; a pl
   const plain = (await call('raise_item', { kind: 'info', body: 'Task 052 merged, tests pass.' })).json();
   assert.equal(plain.warning, undefined);
 });
+
+test('057: an info item that reports finished work, for the front desk, says the front desk is woken; a progress note keeps the old note', async (t) => {
+  const { desk, arch, as } = await world(t);
+  const call = await as(arch.id, 'architect');
+  const finished = (await call('raise_item', { kind: 'info', body: 'Done and installed: X', addressed_to: desk.id })).json();
+  assert.equal(finished.nudge, null);
+  assert.equal(finished.note, 'Finished work: the front desk is woken and tells the user.');
+  const progress = (await call('raise_item', { kind: 'info', body: 'Cause found, fix under way', addressed_to: desk.id })).json();
+  assert.equal(progress.note, 'Collected in the front desk digest; no message needed.');
+  // Finished work addressed to the project manager keeps the old note: it is not the front desk.
+  const toPm = (await call('raise_item', { kind: 'info', body: 'Done and installed: X' })).json();
+  assert.equal(toPm.note, 'Collected in the front desk digest; no message needed.');
+});

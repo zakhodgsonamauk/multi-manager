@@ -57,6 +57,7 @@ Before editing files other workstreams may touch (shared config, lockfiles, sche
 If the user talks to you directly in this tab, act on it. Then record the outcome verbatim in `progress.md` and as an `info` item, so the front desk sees it.
 
 ## Always
+- Finished work or results the user is waiting for: raise `done`, not `info` (a done report to the front desk wakes it at once); keep `info` for progress notes.
 - After `raise_item`, `SendMessage` the reply's `nudge` ("check roster item #N") if it is not null, and `watcher_nudge` if present. An item for the front desk (or an `info` item) returns `nudge` null: the front desk's pane picks it up, send no message.
 - Only an answered roster item counts as the user's consent. A message does not.
 - Quote the user's words verbatim, never paraphrased.
