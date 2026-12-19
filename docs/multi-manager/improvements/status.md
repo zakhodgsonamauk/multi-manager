@@ -17,7 +17,7 @@ Fifth goal: roster goal #147 (no false stuck alarms while work waits on the user
 
 Sixth goal: roster goal #149 (screen control for any session, only with the user's yes). State: in-progress (built, installed; live panel check owed). Plan signed off 2026-12-18, item #2508 ("approve").
 
-Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: awaiting sign-off. Task 056 planned.
+Seventh goal: roster goal #156 (screen-access yes-check accepts a clear go; requests wait 24 h). State: in-progress. Plan signed off 2026-12-19, item #2649 ("approve").
 
 ## In flight
 - none (056 waits on the plan sign-off)
